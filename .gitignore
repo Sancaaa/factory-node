@@ -1,0 +1,5 @@
+# build output
+/bin/
+
+# runtime data (database, later the GitHub token files)
+/data/

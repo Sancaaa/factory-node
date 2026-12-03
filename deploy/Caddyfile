@@ -1,0 +1,13 @@
+# Caddy in front of factory-node (OD-28). This block goes into the Caddyfile of
+# the VPS next to headnode's and infra-node's: one Caddy serves them all, so do
+# not install a second one. `sudo sh start.sh caddy factory.example.com` appends
+# it for you, after a backup. The DNS record of factory.example.com must point at
+# this machine: Caddy then gets and renews the HTTPS certificate by itself.
+#
+# Caddy adds X-Forwarded-Proto, which factory-node believes only when the
+# request comes from this same machine (internal/web/security.go).
+factory.example.com {
+	reverse_proxy 127.0.0.1:8100
+
+	header Strict-Transport-Security "max-age=31536000"
+}

@@ -1,4 +1,4 @@
-// Copied from infra-node internal/store/users.go on 2026-12-03, trimmed for factory-node.
+// From otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync.
 
 package store
 
@@ -35,7 +35,7 @@ var (
 	ErrInvalidUsername = errors.New("A user name is 1 to 32 characters: lowercase letters, digits, dot, dash or underscore.")
 	ErrInvalidPassword = fmt.Errorf("A password is %d to %d bytes long.", MinPasswordLen, MaxPasswordLen)
 	ErrInvalidRole     = errors.New("The role must be viewer, operator or admin.")
-	ErrLastAdmin       = errors.New("That would leave the tool without an enabled admin.")
+	ErrLastAdmin       = errors.New("That would leave the dashboard without an enabled admin.")
 )
 
 var usernameRe = regexp.MustCompile(`^[a-z0-9._-]{1,32}$`)

@@ -1,4 +1,4 @@
-// Copied from infra-node internal/store/history.go on 2026-12-03, trimmed for factory-node.
+// From otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync.
 
 package store
 
@@ -9,7 +9,7 @@ import (
 )
 
 // How an action ended, as History shows it. A refused action is one the
-// tool would not do (no login, the wrong role, a rule such as "the last
+// dashboard would not do (no login, the wrong role, a rule such as "the last
 // admin stays"); a failed one was allowed but did not work.
 const (
 	ResultOK      = "ok"

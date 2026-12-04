@@ -40,6 +40,7 @@ type buttonRequest struct {
 	Inputs        []store.Input `json:"inputs"`
 	Role          string        `json:"role"`
 	StrongConfirm bool          `json:"strong_confirm"`
+	Gated         bool          `json:"gated"`
 	Position      *int          `json:"position"`
 }
 
@@ -83,6 +84,9 @@ func buttonDetail(b store.Button) string {
 	if b.StrongConfirm {
 		detail += ", strong confirm"
 	}
+	if b.Gated {
+		detail += ", gated"
+	}
 	return detail
 }
 
@@ -118,6 +122,7 @@ func (req buttonRequest) button(appID int64) store.Button {
 	b := store.Button{
 		AppID: appID, Label: req.Label, Workflow: req.Workflow, Ref: req.Ref,
 		Inputs: req.Inputs, Role: req.Role, StrongConfirm: req.StrongConfirm,
+		Gated: req.Gated,
 	}
 	if req.Position != nil {
 		b.Position = *req.Position
@@ -217,10 +222,12 @@ func (s *Server) deleteButton(w http.ResponseWriter, r *http.Request, me store.U
 // ------------------------------------------------------------------- press
 
 // pressRequest is what the confirm dialog sends: the app's name typed (for a
-// button with strong confirm) and the values of the asked inputs.
+// button with strong confirm), the values of the asked inputs, and, for an
+// admin overriding the security gate (gate.go), the reason.
 type pressRequest struct {
-	Confirm string            `json:"confirm"`
-	Values  map[string]string `json:"values"`
+	Confirm        string            `json:"confirm"`
+	Values         map[string]string `json:"values"`
+	OverrideReason string            `json:"override_reason"`
 }
 
 // newRequestID is 16 hex characters from crypto/rand: unguessable, and
@@ -300,6 +307,13 @@ func (s *Server) pressButton(w http.ResponseWriter, r *http.Request, me store.Us
 			return
 		}
 		inputs[in.Name] = req.Values[in.Name]
+	}
+
+	// The security gate comes after the checks of what was typed, so a malformed
+	// press is not answered with the gate, and before the double-press check and
+	// the dispatch, so a refused press leaves no trace but History.
+	if !s.gatePress(w, r, me, b, app, req.OverrideReason, refuse) {
+		return
 	}
 
 	requestID, err := newRequestID()

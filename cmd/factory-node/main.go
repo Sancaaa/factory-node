@@ -20,9 +20,10 @@ import (
 	webassets "factory-node/web"
 )
 
-// Version is printed by `version` and in the log at start. A build can stamp it
-// with -ldflags "-X main.Version=0.1.0".
-var Version = "dev"
+// Version is shown in the sidebar, under the tool's name (OD-33). It is set
+// here and changed by hand when a release is cut, like headnode's server.Version;
+// no build passes -ldflags for it. -X main.Version=... would still override it.
+var Version = "0.1.0"
 
 const (
 	// Where the tool keeps everything, and where it listens. They are the values
@@ -109,6 +110,7 @@ func serve(args []string) error {
 	// Every /api route except the login checks the session and the role
 	// (internal/web/server.go).
 	app := web.NewServer(db, *dataDir)
+	app.Version = Version
 	app.Routes(mux)
 
 	if n, err := store.CountUsers(db); err == nil && n == 0 {

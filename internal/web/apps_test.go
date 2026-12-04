@@ -41,6 +41,37 @@ type fakeGH struct {
 	releases  string       // the JSON list of releases; "" means the list is not there
 	location  string       // where GitHub redirects a download to; "" means it answers 200 with a body
 	downloads []assetCall  // each request for the file itself (Accept: application/octet-stream)
+
+	// FN7: why a run failed.
+	failRun2   bool // run 2 of octo/shop ends in failure (it is a success otherwise)
+	jobsStatus int  // when not 0, the answer to the jobs call of a run
+
+	// FN8: the run list of octo/shop, and the read of its last 100 runs.
+	runsJSON       string // when not "", the answer to every run list of octo/shop
+	wideRunsStatus int    // when not 0, the answer to the list of 100 runs (per_page=100)
+}
+
+// webJobs and webAnnotations are what the fake says about a failed run: the
+// test job passed, the build job failed, and its check run (102) has a line.
+const webJobs = `{"jobs":[
+	{"id":101,"name":"test","status":"completed","conclusion":"success","html_url":"https://github.com/octo/shop/actions/runs/2/job/101"},
+	{"id":102,"name":"build","status":"completed","conclusion":"failure","html_url":"https://github.com/octo/shop/actions/runs/2/job/102"}]}`
+
+const webAnnotations = `[
+	{"annotation_level":"failure","message":"Process completed with exit code 1."},
+	{"annotation_level":"failure","message":"undefined: foo"}]`
+
+// count is how many requests had part in their address.
+func (f *fakeGH) count(part string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, r := range f.requested {
+		if strings.Contains(r, part) {
+			n++
+		}
+	}
+	return n
 }
 
 // assetCall is what GitHub saw of a request for a release file.
@@ -111,6 +142,12 @@ func (f *fakeGH) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	dispatchStatus, noRunName, runStatus, workflowText := f.dispatchStatus, f.noRunName, f.runStatus, f.workflowText
 	requestID := f.lastRequestID()
 	releases, location := f.releases, f.location
+	run2 := "success"
+	if f.failRun2 {
+		run2 = "failure"
+	}
+	jobsStatus := f.jobsStatus
+	runsJSON, wideRunsStatus := f.runsJSON, f.wideRunsStatus
 	f.mu.Unlock()
 
 	w.Header().Set("GitHub-Authentication-Token-Expiration", "2026-12-08 00:00:00 UTC")
@@ -124,14 +161,30 @@ func (f *fakeGH) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/repos/octo/shop", "/repos/octo/api":
 		w.Write([]byte(`{"full_name":"octo/x","default_branch":"main"}`))
 	case "/repos/octo/shop/actions/runs":
+		if wideRunsStatus != 0 && strings.Contains(r.URL.RawQuery, "per_page=100") {
+			w.WriteHeader(wideRunsStatus)
+			return
+		}
+		if runsJSON != "" {
+			w.Write([]byte(runsJSON))
+			return
+		}
 		w.Write([]byte(`{"workflow_runs":[
 			{"id":3,"name":"Test","workflow_id":10,"status":"in_progress","conclusion":null,"head_branch":"main","html_url":"https://github.com/octo/shop/actions/runs/3","created_at":"2026-12-03T10:00:00Z"},
-			{"id":2,"name":"Deploy","workflow_id":20,"status":"completed","conclusion":"success","head_branch":"main","html_url":"https://github.com/octo/shop/actions/runs/2","created_at":"2026-12-03T09:00:00Z"},
+			{"id":2,"name":"Deploy","workflow_id":20,"status":"completed","conclusion":"` + run2 + `","head_branch":"main","html_url":"https://github.com/octo/shop/actions/runs/2","created_at":"2026-12-03T09:00:00Z"},
 			{"id":1,"name":"Test","workflow_id":10,"status":"completed","conclusion":"failure","head_branch":"main","html_url":"https://github.com/octo/shop/actions/runs/1","created_at":"2026-12-03T08:00:00Z"}]}`))
 	case "/repos/octo/api/actions/runs":
 		w.Write([]byte(`{"workflow_runs":[{"id":9,"name":"Build","workflow_id":30,"status":"completed","conclusion":"success","head_branch":"main","html_url":"https://github.com/octo/api/actions/runs/9","created_at":"2026-12-03T10:00:00Z"}]}`))
 	case "/repos/octo/shop/actions/workflows/10/runs":
 		w.Write([]byte(`{"workflow_runs":[{"id":3,"name":"Test","workflow_id":10,"status":"in_progress","head_branch":"main","html_url":"https://github.com/octo/shop/actions/runs/3"}]}`))
+	case "/repos/octo/shop/actions/runs/1/jobs", "/repos/octo/shop/actions/runs/2/jobs":
+		if jobsStatus != 0 {
+			w.WriteHeader(jobsStatus)
+			return
+		}
+		w.Write([]byte(webJobs))
+	case "/repos/octo/shop/check-runs/102/annotations":
+		w.Write([]byte(webAnnotations))
 	case "/repos/octo/shop/actions/workflows":
 		w.Write([]byte(`{"workflows":[{"id":10,"name":"Test","path":".github/workflows/test.yml"},{"id":20,"name":"Deploy","path":".github/workflows/deploy.yml"}]}`))
 	case "/repos/octo/shop/actions/workflows/deploy.yml/dispatches":

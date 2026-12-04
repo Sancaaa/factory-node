@@ -66,11 +66,12 @@ type Button struct {
 	Inputs        []Input `json:"inputs"`
 	Role          string  `json:"role"` // who may press it: operator or admin
 	StrongConfirm bool    `json:"strong_confirm"`
+	Gated         bool    `json:"gated"` // a press is refused on a bad security summary (FN9)
 	Position      int     `json:"position"`
 	CreatedAt     int64   `json:"created_at"`
 }
 
-const buttonColumns = `id, app_id, label, workflow, ref, inputs, role, strong_confirm, position, created_at`
+const buttonColumns = `id, app_id, label, workflow, ref, inputs, role, strong_confirm, gated, position, created_at`
 
 var (
 	inputNameRe    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]{0,63}$`)
@@ -252,8 +253,8 @@ func CreateButton(db *sql.DB, b Button) (Button, error) {
 	}
 	b.CreatedAt = time.Now().Unix()
 	res, err := db.Exec(
-		`INSERT INTO buttons (app_id, label, workflow, ref, inputs, role, strong_confirm, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		b.AppID, b.Label, b.Workflow, b.Ref, inputs, b.Role, boolInt(b.StrongConfirm), b.Position, b.CreatedAt)
+		`INSERT INTO buttons (app_id, label, workflow, ref, inputs, role, strong_confirm, gated, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		b.AppID, b.Label, b.Workflow, b.Ref, inputs, b.Role, boolInt(b.StrongConfirm), boolInt(b.Gated), b.Position, b.CreatedAt)
 	if err != nil {
 		return Button{}, fmt.Errorf("store the button: %w", err)
 	}
@@ -266,11 +267,12 @@ func CreateButton(db *sql.DB, b Button) (Button, error) {
 func scanButton(row interface{ Scan(...any) error }) (Button, error) {
 	var b Button
 	var inputs string
-	var strong int
-	if err := row.Scan(&b.ID, &b.AppID, &b.Label, &b.Workflow, &b.Ref, &inputs, &b.Role, &strong, &b.Position, &b.CreatedAt); err != nil {
+	var strong, gated int
+	if err := row.Scan(&b.ID, &b.AppID, &b.Label, &b.Workflow, &b.Ref, &inputs, &b.Role, &strong, &gated, &b.Position, &b.CreatedAt); err != nil {
 		return Button{}, err
 	}
 	b.StrongConfirm = strong == 1
+	b.Gated = gated == 1
 	b.Inputs = []Input{}
 	if err := json.Unmarshal([]byte(inputs), &b.Inputs); err != nil {
 		return Button{}, fmt.Errorf("read the inputs of button %d: %w", b.ID, err)
@@ -318,8 +320,8 @@ func UpdateButton(db *sql.DB, b Button) error {
 		return err
 	}
 	res, err := db.Exec(
-		`UPDATE buttons SET label = ?, workflow = ?, ref = ?, inputs = ?, role = ?, strong_confirm = ?, position = ? WHERE id = ?`,
-		b.Label, b.Workflow, b.Ref, inputs, b.Role, boolInt(b.StrongConfirm), b.Position, b.ID)
+		`UPDATE buttons SET label = ?, workflow = ?, ref = ?, inputs = ?, role = ?, strong_confirm = ?, gated = ?, position = ? WHERE id = ?`,
+		b.Label, b.Workflow, b.Ref, inputs, b.Role, boolInt(b.StrongConfirm), boolInt(b.Gated), b.Position, b.ID)
 	if err != nil {
 		return fmt.Errorf("change the button: %w", err)
 	}

@@ -340,6 +340,60 @@ func TestLoginAndLogout(t *testing.T) {
 	}
 }
 
+// The sidebar line (OD-33): /api/me and a finished login carry the server's
+// version and start time.
+func TestServerVersionInMeAndLogin(t *testing.T) {
+	a := newTestApp(t)
+	a.s.Version = "9.9.9"
+	if _, err := store.CreateUser(a.db, "ada", testPassword, store.RoleAdmin); err != nil {
+		t.Fatal(err)
+	}
+
+	var setup struct {
+		Secret string `json:"secret"`
+	}
+	step1 := a.do("POST", "/api/login", nil, map[string]string{"username": "ada", "password": testPassword})
+	want(t, step1, http.StatusOK)
+	if err := json.Unmarshal(step1.Body.Bytes(), &setup); err != nil || setup.Secret == "" {
+		t.Fatalf("unexpected totp_setup payload: %s (%v)", step1.Body.String(), err)
+	}
+	code, err := store.TOTPCode(setup.Secret, a.s.now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	login := a.do("POST", "/api/login", nil, map[string]string{"username": "ada", "password": testPassword, "code": code})
+	want(t, login, http.StatusOK)
+	var cookie *http.Cookie
+	for _, c := range login.Result().Cookies() {
+		if c.Name == sessionCookie {
+			cookie = c
+		}
+	}
+	if cookie == nil {
+		t.Fatal("no session cookie")
+	}
+
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"login": login,
+		"me":    a.do("GET", "/api/me", cookie, nil),
+	} {
+		var got struct {
+			ServerVersion   string `json:"server_version"`
+			ServerStartedAt string `json:"server_started_at"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatalf("%s: decode: %v (%s)", name, err, rec.Body.String())
+		}
+		if got.ServerVersion != "9.9.9" {
+			t.Errorf("%s: server_version = %q, want 9.9.9", name, got.ServerVersion)
+		}
+		started, err := time.Parse(time.RFC3339, got.ServerStartedAt)
+		if err != nil || started.IsZero() {
+			t.Errorf("%s: server_started_at = %q (%v)", name, got.ServerStartedAt, err)
+		}
+	}
+}
+
 func TestLoginRateLimit(t *testing.T) {
 	a := newTestApp(t)
 	body := map[string]string{"username": "nobody", "password": "wrong password!"}

@@ -63,13 +63,16 @@ func infoOf(app store.App) appInfo {
 type appCard struct {
 	appInfo
 	DefaultBranch string       `json:"default_branch"`
-	Runs          []github.Run `json:"runs"`
+	Runs          []runView    `json:"runs"`
 	Buttons       []buttonView `json:"buttons"`
 	Error         string       `json:"error"` // why GitHub could not be read; "" when it could
 	// The newest published release (FN4), without its notes: the card has no room
 	// for them. nil when there is none or it could not be read.
 	Release      *github.Release `json:"release"`
 	ReleaseError string          `json:"release_error"`
+	// Where each version runs (FN8), for the card's one line. Empty when there
+	// is no successful deploy among the last 100 runs, or they could not be read.
+	Environments []environmentView `json:"environments"`
 }
 
 // listApps is the Overview: for each app, the latest run of each workflow on
@@ -86,7 +89,7 @@ func (s *Server) listApps(w http.ResponseWriter, r *http.Request, me store.User)
 	cards := make([]appCard, len(apps))
 	var wg sync.WaitGroup
 	for i, app := range apps {
-		cards[i] = appCard{appInfo: infoOf(app), Runs: []github.Run{}, Buttons: []buttonView{}}
+		cards[i] = appCard{appInfo: infoOf(app), Runs: []runView{}, Buttons: []buttonView{}, Environments: []environmentView{}}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -100,13 +103,15 @@ func (s *Server) listApps(w http.ResponseWriter, r *http.Request, me store.User)
 				cards[i].Release = &latest
 			}
 			cards[i].ReleaseError = releaseError
+			cards[i].Environments = s.cardEnvironments(app, releases)
 			repo, err := s.gh.GetRepo(app.Owner, app.Owner, app.Repo)
 			if err == nil {
 				cards[i].DefaultBranch = repo.DefaultBranch
 				var runs []github.Run
 				runs, err = s.gh.LatestPerWorkflow(app.Owner, app.Owner, app.Repo, repo.DefaultBranch)
 				if err == nil {
-					cards[i].Runs = runs
+					// A failed run also carries why (failures.go); that never fails the card.
+					cards[i].Runs = s.runViews(app, runs)
 				}
 			}
 			if err == nil {
@@ -210,7 +215,7 @@ func (s *Server) appRuns(w http.ResponseWriter, r *http.Request, me store.User) 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"app":             infoOf(app),
 		"workflows":       workflows,
-		"runs":            runs,
+		"runs":            s.runViews(app, runs),
 		"buttons":         buttons,
 		"releases":        releases,
 		"releases_error":  releaseError,

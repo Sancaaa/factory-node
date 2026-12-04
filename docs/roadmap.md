@@ -1,6 +1,6 @@
 # factory-node — Roadmap
 
-**Status: FN0 is done (checked by the owner, 2026-12-03). FN1 to FN6 are written but not yet checked by the owner.** The plan behind the tool is **OD-25** in `otherDashboard/decisions.md` (and headnode's D-83 for what headnode does instead); the choices of this roadmap (hosting, port, dependencies, GitHub accounts, APK downloads) are **OD-28**.
+**Status: FN0 to FN6 are done (checked by the owner, 2026-12-04). FN7, FN8 and FN9 are written but not yet checked by the owner. FN8b is not started.** The plan behind the tool is **OD-25** in `otherDashboard/decisions.md` (and headnode's D-83 for what headnode does instead); the choices of this roadmap (hosting, port, dependencies, GitHub accounts, APK downloads) are **OD-28**.
 
 Each milestone is a **vertical slice**: it ends with a demo that runs end to end. Work through them in order, and don't start the next one until the owner has checked every done criterion of the current one.
 
@@ -10,6 +10,7 @@ Each milestone is a **vertical slice**: it ends with a demo that runs end to end
 | 1. Run (test and deploy) | FN2, FN3 |
 | 2. Releases | FN4 |
 | 3. Security summary | FN5, FN6 (optional) |
+| After the MVP: a control plane over the shared pipeline (OD-29) | FN7, FN8, FN8b, FN9 |
 
 ---
 
@@ -137,7 +138,7 @@ GitHub's dispatch call answers `204 No Content`: it does not say which run it st
 
 ### The token
 
-- A **fine-grained personal access token**, limited to the selected repositories: Actions read/write, Contents read, Metadata read, and Secrets read only for FN6. Nothing else (OD-25).
+- A **fine-grained personal access token**, limited to the selected repositories: Actions read/write, Contents read, Metadata read, Secrets read only for FN6, and Checks read only for FN7's error line. Nothing else (OD-25).
 - A fine-grained token belongs to **one** resource owner: a user or an organisation. Today every app is under the owner's personal account (private repositories included: a fine-grained token reaches the private repositories it is given). Organisations are supported from the start because it costs one small table: `accounts` holds one row per owner, each with its own token file, and an app's `owner` picks the token. Adding an organisation later is a row and a token, not a code change.
   - For an organisation, its settings must **allow fine-grained tokens**, and may require an organisation owner to **approve** each one. Until then, GitHub answers `403`/`404` and Test token says so.
 - Write-only in Settings, a `0600` file in `secrets/`. Never in the database, a log, History or an API answer (tested, as in `infra-node`).
@@ -171,7 +172,8 @@ factory-node/
   cmd/factory-node/   main.go (serve), service.go (install/uninstall), user.go, password*.go
   internal/store/     SQLite: migrations, users, sessions, totp, accounts, apps, buttons, dispatches, history
   internal/github/    client.go (token per account, ETag cache, rate limit), runs.go, dispatch.go,
-                      releases.go (FN4), artifacts.go + summary.go (FN5), secrets.go (FN6)
+                      releases.go (FN4), artifacts.go + summary.go (FN5), secrets.go (FN6),
+                      failures.go (FN7)
   internal/web/       server.go, security.go, auth.go, permissions.go, apps.go, buttons.go,
                       runs.go, releases.go, security_summary.go, settings.go, users.go, history.go
   web/static/         index.html, app.js, style.css (headnode's style)
@@ -288,6 +290,90 @@ GitHub's API is plain HTTPS and JSON: `net/http` and `encoding/json`. Zip files 
 - [x] One table, with secrets not rotated for more than 180 days marked
 
 **Done when:** the table lists every app's secret names with their age, and nothing in the tool can read or set a value.
+
+---
+
+## FN7 to FN9: what GitHub does not show (OD-29)
+
+factory-node does not redraw what GitHub already shows well, such as a run's job graph or its logs. It shows what only a view **across workflows and repositories** can answer. The pipeline itself lives in the public `Sancaaa/pipelines` repository (plan `plans/05-pipelines-repo.md`), and these milestones read what it produces. FN8 and FN9 wait until Tomo uses `pipelines` (its P0 to P2).
+
+## FN7: Why it failed, on the card
+- [x] A failed run on a card, the App page or the pressed button's dispatch shows its **jobs as chips** (`test ✓ · build ✗ · deploy –`), from `GET /repos/{o}/{r}/actions/runs/{id}/jobs`. Each chip links to that job on GitHub.
+- [x] The failed job's **first error**: GitHub's check-run annotations for that job (`GET /repos/{o}/{r}/check-runs/{job_id}/annotations`), filtered to level `failure`. The tool shows only the first message, cut to 300 characters, as text, plus "+N more" with a link to GitHub. Logs are never fetched (After the MVP: "Not here, ever").
+- [x] Both are asked **only for failed runs** and only when shown, through the ETag cache. A finished run never changes, so its jobs and annotations are kept in memory by run id, as FN5 keeps summaries.
+
+**Done when:**
+- A workflow made to fail in its `build` step shows `test ✓ · build ✗` and the error line on the card, without opening GitHub.
+- A successful run makes no extra request.
+- A failed run left open on the page for a minute makes no new requests after the first.
+
+## FN8: Where each version is, and the trail of a commit
+- [x] **What's running where**, on the App page and as one line on the card:
+  - the latest release (Android);
+  - for each environment, the version and commit of the last **successful** deploy run;
+  - a version behind the newest release is marked "N behind".
+
+  The environment is taken from the deploy run's `run-name:`, which `pipelines` fixes as `deploy <environment> <version> <request_id>`. This convention is written in `docs/conventions.md`, since the tool depends on it, as it does on `request_id`.
+- [x] **Commit trail** on the App page: the last 10 commits of the default branch that have runs. Each row shows the runs of that commit across all workflows, grouped by `head_sha`, in pipeline order:
+
+  `3f9c2ab  security ✓ → container ✓ → release ✓ → deploy staging ✓ → deploy production ⏳`
+
+  A missing or failed link is visible at once. Rows come from the run list the App page already reads (FN2), widened to 100 runs, so there are no new kinds of calls.
+
+**Done when:**
+- After Tomo's server is deployed to staging but not production, the App page shows staging on the new version and production "1 behind".
+- The commit's row shows every workflow it went through.
+- A deploy whose `run-name:` lacks the convention is listed as "unknown environment" instead of being guessed.
+
+## FN8b: The commit graph (branches, PRs, merges)
+FN8's commit trail, drawn as a graph instead of a list. The value is the layer GitHub's own network graph does not have: each commit's pipeline status, where each environment stands, and which PR is held up by which check.
+
+```
+main ──●────────●──────────────●─────────●   ← 3f9c2ab  [production v1.0.2]
+       │ ✓      │ ✓            │ ✓  ╲     │ ⏳        [staging v1.0.4]
+       │        ╰──●──╮        │     ╲    │
+       │   PR #12  ✗  │ merged  │      ╲  │
+       │   feat/login ╰──────▶●       ╰──●  PR #15 (open) fix/crash
+                                          ✓ security  ✗ test
+```
+
+- [ ] **Data**, all read through the ETag cache:
+  - the last 30 commits of the default branch, with their parents: `GET /repos/{o}/{r}/commits?sha=<default>&per_page=30`;
+  - up to 10 open PRs: `GET …/pulls?state=open&per_page=10`;
+  - up to 10 recently closed PRs, keeping only the merged ones: `GET …/pulls?state=closed&sort=updated&direction=desc&per_page=10`;
+  - plus the run list FN8 already reads.
+- [ ] **What is drawn.** The default branch is the main lane, and each commit on it is a node. Each PR is a short side lane with **only its head commit**, labelled with its number and branch:
+  - an open PR ends in the air;
+  - a merged PR joins its merge commit on the main lane;
+  - a PR's own commits are not fetched, which would be one more call per PR.
+  - Branches without a PR are not drawn.
+  - The environment badges from FN8 sit on the commit each environment runs.
+- [ ] **Colour.** A node's colour is the worst status of its runs: red when any failed, yellow when any is running, green when all passed, grey when it has none. Clicking a node shows its FN8 trail row under the graph.
+- [ ] **Drawing.** Plain SVG built in `app.js`, with no library: fixed lanes (main, then one per PR, in PR order), a fixed column per main commit, and a PR head placed in the column of its base commit. There is no zoom, pan or drag. All text is set with `textContent`. The page reads the graph on open and on the normal visible-tab refresh.
+- [ ] **Permission.** The token needs ***Pull requests: read-only***. Without it, the graph shows the main lane only, with the same kind of hint as the Secrets page (FN6). `docs/deploy.md` lists the permission.
+
+**Done when:**
+- On Tomo, an open PR with a failing test shows as a red side node labelled with its number.
+- After merging, it joins the main lane at the merge commit.
+- Staging and production badges sit on the right commits.
+- A token without *Pull requests* shows the main lane and the hint.
+- An unchanged page refreshed for a minute makes almost only `304`s.
+
+## FN9: Compliance and the security gate
+- [x] **Compliance** page, admin and viewer:
+  - for each app, the `Sancaaa/pipelines` workflows it calls and at which version. The tool finds them in the app's workflow files (Contents read, FN3) by a text match on `uses: Sancaaa/pipelines/.github/workflows/<file>@<sha>  # <tag>`, with no YAML parser;
+  - whether a newer `pipelines` release exists (`GET /repos/Sancaaa/pipelines/releases/latest`);
+  - apps that do not call the standard `security.yml` are flagged.
+- [x] **Security gate** on buttons:
+  - A button can be marked *gated*. This is the one migration of this milestone: a column on `buttons`.
+  - A gated press is refused when the app's FN5 summary has critical findings, or when it is stale or missing. CI already fails on critical findings (plan 05), so the gate's real job is the stale or missing summary.
+  - An admin may override by typing a reason. The override and its reason go to History.
+
+**Done when:**
+- An app pinned to an old `pipelines` tag is shown as behind.
+- An app without `security.yml` is flagged.
+- A gated "Deploy production" is refused while the summary is 9 days old.
+- An admin's override with a reason goes through, and History shows who, why and the summary it overrode.
 
 ---
 

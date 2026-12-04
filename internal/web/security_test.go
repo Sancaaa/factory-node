@@ -81,6 +81,25 @@ func TestSecureWrapsTheMux(t *testing.T) {
 	if get.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Error("X-Content-Type-Options is not nosniff")
 	}
+	if got := get.Header().Get("Referrer-Policy"); got != "no-referrer" {
+		t.Errorf("Referrer-Policy = %q, want no-referrer", got)
+	}
+	if got := get.Header().Get("Permissions-Policy"); got != "camera=(), microphone=(), geolocation=()" {
+		t.Errorf("Permissions-Policy = %q", got)
+	}
+	if got := get.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("an API answer has Cache-Control %q, want no-store", got)
+	}
+
+	// A static file is not an API answer: it may still be cached.
+	static := httptest.NewRecorder()
+	handler.ServeHTTP(static, httptest.NewRequest("GET", "/app.js", nil))
+	if got := static.Header().Get("Cache-Control"); got == "no-store" {
+		t.Error("a static file has Cache-Control no-store, want it cacheable")
+	}
+	if got := static.Header().Get("Referrer-Policy"); got != "no-referrer" {
+		t.Errorf("static Referrer-Policy = %q, want no-referrer", got)
+	}
 
 	post := httptest.NewRequest("POST", "/api/anything", nil)
 	post.Header.Set("Origin", "http://evil.example")

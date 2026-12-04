@@ -218,3 +218,41 @@ func safeDownloadURL(location string) bool {
 		strings.HasSuffix(host, ".github.com") ||
 		strings.HasSuffix(host, ".githubusercontent.com")
 }
+
+// LatestReleaseTag reads the tag of a repository's newest published release
+// (GET /repos/{o}/{r}/releases/latest). It is for the Compliance page, which
+// asks about the public pipelines repository with an app's account token.
+// GitHub answers 404 when the repository has no release.
+func (c *Client) LatestReleaseTag(account, owner, repo string) (string, error) {
+	body, err := c.Get(account, repoPath(owner, repo)+"/releases/latest")
+	if err != nil {
+		return "", err
+	}
+	var answer struct {
+		TagName string `json:"tag_name"`
+	}
+	if err := json.Unmarshal(body, &answer); err != nil {
+		return "", fmt.Errorf("read GitHub's answer about the latest release: %w", err)
+	}
+	if answer.TagName == "" {
+		return "", &Error{Message: "GitHub's answer about the latest release has no tag."}
+	}
+	return cutText(answer.TagName, maxShortText), nil
+}
+
+// CommitSHA reads the commit a tag (or branch) points at
+// (GET /repos/{o}/{r}/commits/{ref}). GitHub resolves an annotated tag to its
+// commit, which is what an app pins.
+func (c *Client) CommitSHA(account, owner, repo, ref string) (string, error) {
+	body, err := c.Get(account, repoPath(owner, repo)+"/commits/"+url.PathEscape(ref))
+	if err != nil {
+		return "", err
+	}
+	var answer struct {
+		SHA string `json:"sha"`
+	}
+	if err := json.Unmarshal(body, &answer); err != nil {
+		return "", fmt.Errorf("read GitHub's answer about the commit: %w", err)
+	}
+	return answer.SHA, nil
+}

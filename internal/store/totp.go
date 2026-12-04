@@ -1,4 +1,4 @@
-// Copied from infra-node internal/store/totp.go on 2026-12-03, trimmed for factory-node.
+// From otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync.
 
 package store
 
@@ -17,8 +17,6 @@ import (
 )
 
 const (
-	// TOTPIssuer labels accounts inside authenticator apps.
-	TOTPIssuer = "factory-node"
 	totpPeriod = 30
 	totpDigits = 6
 	totpSkew   = 1

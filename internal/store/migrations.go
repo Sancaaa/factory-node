@@ -136,6 +136,18 @@ var migrations = []string{
 		created_at INTEGER NOT NULL
 	)`,
 	`CREATE INDEX dispatches_button ON dispatches (button_id, created_at)`,
+
+	// 11 (FN9): a gated button is refused while the app's security summary is
+	// missing, stale or has critical findings (internal/web/gate.go). Buttons
+	// that already exist stay ungated.
+	`ALTER TABLE buttons ADD COLUMN gated INTEGER NOT NULL DEFAULT 0`,
+
+	// 12 (OD-34): small values the tool keeps about itself, as name → text.
+	// The first are the addresses of the other dashboards, set by an admin.
+	`CREATE TABLE settings (
+		key   TEXT PRIMARY KEY,
+		value TEXT NOT NULL
+	)`,
 }
 
 // migrate brings the database up to date. It runs every time the tool opens

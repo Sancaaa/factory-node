@@ -27,6 +27,8 @@ const (
 	// Press a button. This is only the lowest bar (an operator); which buttons a
 	// person may press also depends on the button's own role: canPress, below.
 	ActionPress Action = "button.press"
+	// Settings → Other dashboards: the addresses the sidebar links to (OD-34).
+	ActionSettings Action = "settings.manage"
 )
 
 // roleRank orders the roles: a higher role can do everything a lower one can.
@@ -43,6 +45,7 @@ var minRole = map[Action]string{
 	ActionManageUsers:  store.RoleAdmin,
 	ActionManageGitHub: store.RoleAdmin,
 	ActionPress:        store.RoleOperator,
+	ActionSettings:     store.RoleAdmin,
 }
 
 // can reports whether a user may do an action. Anything not listed is refused,

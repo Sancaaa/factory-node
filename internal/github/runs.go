@@ -34,7 +34,9 @@ type Run struct {
 	WorkflowID   int64  `json:"workflow_id"`
 	Status       string `json:"status"`
 	Conclusion   string `json:"conclusion"`
+	RunAttempt   int    `json:"run_attempt"` // a re-run keeps the id and raises this
 	HeadBranch   string `json:"head_branch"`
+	HeadSHA      string `json:"head_sha"`
 	Event        string `json:"event"`
 	HTMLURL      string `json:"html_url"`
 	CreatedAt    string `json:"created_at"`

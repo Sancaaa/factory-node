@@ -1,14 +1,13 @@
-/* Copied from infra-node web/static/style.css on 2026-12-03, trimmed for factory-node.
-
-   The look is headnode's (docs/design.md in the headnode repository): a quiet,
+/* The look is headnode's (docs/design.md in the headnode repository): a quiet,
    warm-gray admin console with a sidebar, tables without boxes, one blue
-   accent, and a light and a dark theme that follow the system. Only what the
-   pages use is here; each milestone brings the rest when it needs it.
+   accent, and a light and a dark theme that follow the system.
 
-   The tokens in the two blocks below are copied from headnode's web/style.css.
-   Rule: no hex color outside these blocks. Everything else says var(--...), so
-   both themes keep working. */
+   The marked regions (tokens, base, small screens, account) come from
+   otherDashboard/kit (OD-36); the tokens are headnode's. Rule: no hex color
+   outside the tokens. Everything else says var(--...), so both themes keep
+   working. A rule of this tool's own that changes a kit rule comes after it. */
 
+/* kit:begin tokens — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync */
 :root {
   --bg: #ffffff;
   --bg-app: #f7f5f4;
@@ -66,7 +65,9 @@
     --shadow-button: 0 1px 1px rgba(0, 0, 0, 0.3);
   }
 }
+/* kit:end tokens */
 
+/* kit:begin base — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync */
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
@@ -102,6 +103,9 @@ svg {
 .org { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; font-weight: 600; }
 .org-logo { width: 28px; height: 28px; flex: none; }
 .org-text { line-height: 1.2; min-width: 0; }
+/* the server's version and uptime, one quiet line under the tool's name (OD-33) */
+.org-version { font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.org-version:empty { display: none; }
 .nav { flex: 1; padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
 .nav a {
   display: flex; align-items: center; gap: 10px;
@@ -111,6 +115,11 @@ svg {
 .nav a:hover { background: var(--bg-active); text-decoration: none; }
 .nav a.active { background: var(--bg-active); font-weight: 500; }
 .nav svg { color: var(--text-muted); }
+.nav-label {
+  padding: 16px 10px 4px;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--text-muted);
+}
 
 .main { flex: 1; min-width: 0; padding: 32px 40px 96px; }
 .content { max-width: 1280px; margin: 0 auto; }
@@ -125,32 +134,55 @@ h2 { font-size: 18px; font-weight: 600; margin: 40px 0 8px; }
 
 /* ----------------------------------------------------------- small pieces */
 
+.pill {
+  display: inline-flex; align-items: center;
+  background: var(--bg-active); color: var(--text-muted);
+  font-weight: 500; border-radius: 999px;
+  padding: 4px 8px; line-height: 1;
+}
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 24px 0 8px; }
 .tag {
   display: inline-flex; align-items: center;
   background: var(--bg-active); color: var(--text-muted);
   font-size: 12px; font-weight: 500;
-  border-radius: var(--radius-xs); padding: 1px 4px; margin-left: 8px;
+  border-radius: var(--radius-xs); padding: 1px 4px; margin-right: 4px;
 }
+.tag-warn { color: var(--warn-text); }
 .sub { color: var(--text-muted); }
 .num { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); font-size: 13px; }
 .dot {
   display: inline-block; width: 8px; height: 8px; border-radius: 50%;
   background: var(--ok); margin-right: 8px; position: relative; top: -1px;
 }
+.dot.warn { background: var(--warn); }
+.dot.bad { background: var(--danger); }
 .dot.off { background: var(--border-hover); }
+.warn { color: var(--warn-text); }
+.danger { color: var(--danger-text); }
 .danger-text { color: var(--danger-text); }
 .empty { margin: 80px 0; text-align: center; color: var(--text-muted); }
 .empty.small { margin: 16px 0; text-align: left; }
+.empty .btn { margin-top: 16px; }
 .notice {
   margin: 24px 0; padding: 12px 16px;
   border: 1px solid var(--border-input); border-radius: var(--radius);
   color: var(--warn-text);
 }
+.notice .btn { margin-left: 12px; }
+.note { margin-top: 12px; max-width: 640px; color: var(--text-muted); }
+
+/* The numbers at the top of Overview. No boxes: a number, what it counts, and
+   a hairline between them. */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 24px 0 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.stat { padding: 16px 16px 16px 0; }
+.stat + .stat { padding-left: 16px; border-left: 1px solid var(--border); }
+.stat-number { font-size: 30px; line-height: 1.2; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+.stat-label { color: var(--text-muted); }
 
 /* ---------------------------------------------------------------- tables */
 
-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+table { width: 100%; border-collapse: collapse; }
 th {
   font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
   color: var(--text-muted); text-align: left;
@@ -160,12 +192,25 @@ td { padding: 10px 4px; border-bottom: 1px solid var(--border); vertical-align: 
 tbody tr:hover { background: var(--bg-hover); }
 .name { font-weight: 600; color: var(--text); }
 .col-act { width: 1%; white-space: nowrap; text-align: right; }
+.col-act > * + * { margin-left: 4px; }
 td.wrap { word-break: break-word; }
+td.message { word-break: break-word; max-width: 520px; }
+tr.warning-event td:first-child { box-shadow: inset 2px 0 0 var(--warn); }
 
-/* The facts of the Profile page: a label and a value on each line. */
+/* Facts: a label and a value on each line. */
 .facts { display: grid; grid-template-columns: 200px 1fr; margin: 8px 0 0; }
 .facts dt, .facts dd { margin: 0; padding: 10px 4px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .facts dt { color: var(--text-muted); }
+
+/* Usage: a number and a thin bar (design.md §5). Warning from 80 %, danger from 95 %. */
+.usage { min-width: 120px; }
+.usage + .usage { margin-top: 6px; }
+.usage-text { display: flex; justify-content: space-between; gap: 8px; }
+.bar { height: 4px; margin-top: 2px; background: var(--bg-active); border-radius: 2px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent); }
+.usage.warn .bar-fill { background: var(--warn); }
+.usage.danger .bar-fill { background: var(--danger); }
+.usage.warn, .usage.danger { color: inherit; } /* only the bar changes color */
 
 /* --------------------------------------------------- buttons and inputs */
 
@@ -187,12 +232,16 @@ a.btn:hover { text-decoration: none; }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 .btn-danger:hover { opacity: 0.9; }
 .btn-danger:disabled { opacity: 0.6; color: var(--on-accent); }
+.btn-danger-text { color: var(--danger-text); }
 .icon-button {
   display: inline-flex; align-items: center; justify-content: center;
   width: 28px; height: 28px; border: 0; border-radius: var(--radius);
   background: none; color: var(--text-muted); cursor: pointer;
 }
 .icon-button:hover { background: var(--bg-active); color: var(--text); text-decoration: none; }
+.icon-button.danger-text, .icon-button.danger-text:hover { color: var(--danger-text); }
+.link-button { background: none; border: 0; padding: 0; color: var(--text-link); font: inherit; cursor: pointer; }
+.link-button:hover { text-decoration: underline; }
 
 .input {
   width: 100%; height: 36px; padding: 0 12px;
@@ -203,9 +252,15 @@ a.btn:hover { text-decoration: none; }
 .input:hover { border-color: var(--border-hover); }
 .input:focus { outline: 2px solid var(--focus); outline-offset: 0; }
 select.input { padding-right: 8px; }
+.input-small { width: auto; min-width: 160px; height: 32px; }
+textarea.input { height: auto; padding: 8px 12px; font-family: var(--mono); font-size: 13px; }
 .field { display: block; margin-top: 16px; }
 .field > span { display: block; margin-bottom: 4px; font-weight: 500; }
 .field .hint { display: block; margin: 4px 0 0; font-weight: 400; color: var(--text-muted); }
+.check { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.check input { margin: 0; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row.three { grid-template-columns: 1fr 1fr 1fr; }
 .form-error { margin-top: 16px; color: var(--danger-text); }
 
 /* A menu under a "⋯" button: the actions that are not worth a button of their own. */
@@ -232,10 +287,13 @@ select.input { padding-right: 8px; }
   box-shadow: var(--shadow-pop);
 }
 .dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
+.dialog.dialog-wide { width: min(960px, calc(100vw - 32px)); }
 .dialog-title { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
 .dialog p { margin: 8px 0; white-space: pre-line; } /* a "\n\n" in a message is a new paragraph */
 .dialog-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 24px; }
 .dialog-actions.end { justify-content: flex-end; }
+.dialog-group { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+.dialog-group h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
 
 .code-block {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
@@ -244,12 +302,27 @@ select.input { padding-right: 8px; }
 }
 .code-block pre { margin: 0; font: 13px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all; }
 
+/* The output of a task: dark in both themes, like a terminal. */
+.log {
+  height: 50vh; margin: 12px 0 0; padding: 12px; overflow: auto;
+  background: var(--terminal-bg); color: var(--terminal-text);
+  border-radius: var(--radius);
+  font: 13px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word;
+}
+.log-status { display: flex; align-items: center; min-height: 20px; }
+.log-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.log-controls .check { margin: 0; }
+
 /* kept off screen, only used to copy text when the clipboard API is not allowed */
 .clipboard-helper { position: fixed; left: -9999px; top: 0; }
+/* kit:end base */
+
+/* factory-node's own: a tag after a name, and some room above a table. */
+.tag { margin-right: 0; margin-left: 8px; }
+table { margin-top: 16px; }
 
 /* ------------------------------------------------------ apps and their runs */
 
-.dot.warn { background: var(--warn); }
 .dot.fail { background: var(--danger); }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; margin-top: 24px; }
@@ -273,6 +346,14 @@ select.input { padding-right: 8px; }
 .button-line .btn { align-self: center; }
 .press-note { flex-basis: 100%; margin-top: 0; font-size: 13px; }
 
+/* Why a run failed (FN7): its jobs as chips, and the first error line under them. */
+.failure { flex-basis: 100%; padding: 0 0 6px; font-size: 13px; }
+.failure-chips { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; }
+.job-chip { color: var(--text-muted); word-break: break-word; }
+.job-failed { color: var(--danger-text); font-weight: 500; }
+.failure-note { margin-top: 2px; color: var(--text); word-break: break-word; }
+.failure-note.run-meta { color: var(--text-muted); }
+
 /* The confirm dialog is wider, so the API call fits. */
 .dialog.dialog-wide { width: 640px; }
 .dialog .facts { grid-template-columns: 110px 1fr; }
@@ -281,7 +362,6 @@ select.input { padding-right: 8px; }
 .api-call pre { margin: 0; font: 13px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all; }
 
 /* The button editor. */
-.check { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
 .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .input-row > * { min-width: 0; }
 .input-row .wide { grid-column: 1 / -1; }
@@ -289,32 +369,77 @@ select.input { padding-right: 8px; }
 
 /* ------------------------------------------------------------ small screens */
 
+/* kit:begin small — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync */
 @media (max-width: 1024px) {
   .app { flex-direction: column; }
   .sidebar { position: static; width: auto; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
   .nav { flex-direction: row; flex-wrap: wrap; padding-bottom: 8px; }
+  .nav-label { display: none; }
   .main { padding: 24px; }
 }
 @media (max-width: 768px) {
+  .col-hide { display: none; }
   h1 { font-size: 24px; }
   .facts { grid-template-columns: 120px 1fr; }
+  .row, .row.three { grid-template-columns: 1fr; }
 }
+/* kit:end small */
 
 /* ---------------------------------------------------- login and the account */
 
-/* Before anybody is known there is nothing to navigate: the login page has no sidebar. */
-.logged-out .sidebar { display: none; }
-.login { max-width: 360px; margin: 12vh auto 0; }
-.login.login-wide { max-width: 440px; }
-.login h1 { font-size: 24px; }
-.login .btn { width: 100%; margin-top: 24px; }
-.login .btn + .btn { margin-top: 8px; }
-.login .code-block { margin: 4px 0 12px; }
-.login .code-block .btn { width: auto; margin-top: 0; flex: none; }
 .cmd-label-plain { margin-top: 16px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
-.sidebar-foot { border-top: 1px solid var(--border); padding: 12px 18px; }
-.me-line { font-weight: 500; word-break: break-all; }
-.me-out { margin-top: 8px; }
+
+/* kit:begin account — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync */
+/* Copied from headnode web/style.css on 2026-12-04 (OD-31): the user block at the
+   bottom of the sidebar and the login card, as headnode's docs/design.md describes them. */
+
+/* the bottom of the sidebar: the user block, and above it the tool's own switch if it has one */
+.sidebar-foot { border-top: 1px solid var(--border); padding: 8px; }
+.sidebar-foot:empty { display: none; }
+.sidebar-foot .toggle { padding: 6px 8px 8px; }
+.menu-anchor.user-anchor { display: block; }
+.user { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.user-text { flex: 1; min-width: 0; }
+/* the user is one button: it opens the menu with Profile and Log out, and tints on hover */
+.user-button {
+  width: 100%; border: 0; border-radius: var(--radius); background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.user-button:hover, .user-button[aria-expanded="true"] { background: var(--bg-active); }
+.user-name { font-weight: 500; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+/* ".menu.user-menu", not ".user-menu": the plain .menu rule has the same weight and
+   would open the menu below the user, off the screen. */
+.menu.user-menu { top: auto; bottom: 100%; left: 0; right: 0; min-width: 0; margin: 0 0 4px; }
+/* on small screens the sidebar is a top bar, so the menu opens downwards. This sits
+   here, not in the small-screens block above, because the equal-weight rule above
+   would win by coming later. */
+@media (max-width: 1024px) {
+  .menu.user-menu { top: 100%; bottom: auto; margin: 4px 0 0; }
+}
+/* Profile is a link inside a menu of buttons: same height, centred, no underline */
+a.menu-item { line-height: 32px; }
+a.menu-item:hover { text-decoration: none; }
+/* the picture every user has (headnode's D-69), cut to a circle */
+.avatar {
+  width: 28px; height: 28px; border-radius: 50%; flex: none; object-fit: cover;
+  background: var(--border-input);
+}
+
+/* login page: a centred 360px card on the app background */
+.logged-out .sidebar { display: none; }
+.logged-out .main { background: var(--bg-app); }
+.login {
+  max-width: 360px; margin: 12vh auto 0; padding: 32px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.login.login-wide { max-width: 460px; margin-top: 6vh; }
+.login .org { padding: 0 0 8px; }
+.login .btn-primary { width: 100%; margin-top: 24px; }
+.login-back { margin-top: 12px; }
+.login-label { margin-top: 16px; font-weight: 500; }
+.login .code-block { margin: 4px 0 0; }
+.login .code-block .btn { flex: none; width: auto; margin-top: 0; }
+/* kit:end account */
 
 /* The result words of History. */
 .st-ok { color: var(--ok-text); }
@@ -340,3 +465,20 @@ tr.secret-old td.num { color: var(--warn-text); }
 .release { margin-bottom: 16px; }
 .release-notes { white-space: pre-wrap; word-break: break-word; font-size: 13px; color: var(--text-muted); margin: 4px 0 8px; }
 .digest { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+
+/* Where each version runs and the trail of a commit (FN8). */
+.sha { font-family: var(--mono); font-size: 13px; }
+.step { word-break: break-word; }
+.step-failed { color: var(--danger-text); font-weight: 500; }
+
+/* ----------------------------------------------------------- compliance (FN9) */
+
+/* One call to the pipelines repository: file @ pin (tag) and where it stands. */
+.pipe-call { margin: 2px 0; font-size: 13px; word-break: break-word; }
+.pipe-ok { color: var(--text-muted); }
+.pipe-warn { color: var(--warn-text); font-weight: 500; }
+
+/* The security gate's answer inside the confirm dialog. */
+.gate-box { margin-top: 16px; }
+.gate-list { margin: 4px 0 12px; padding-left: 20px; color: var(--danger-text); font-size: 13px; }
+.gate-box textarea.input { height: auto; padding: 8px 12px; resize: vertical; }

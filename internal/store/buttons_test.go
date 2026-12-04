@@ -226,3 +226,59 @@ func TestLeftoverDispatchesAreExpired(t *testing.T) {
 		t.Errorf("after expiring: %+v", last)
 	}
 }
+
+// FN9's one migration adds buttons.gated. A button made before it is not gated,
+// and the flag is stored and changed like the other columns.
+func TestTheGatedColumnDefaultsToNoAndRoundTrips(t *testing.T) {
+	all := migrations
+	if !strings.Contains(all[len(all)-1], "gated") {
+		t.Fatalf("the last migration is not the gated column: %s", all[len(all)-1])
+	}
+	path := filepath.Join(t.TempDir(), DBFile)
+
+	// The schema as it was before FN9, with a button in it.
+	withMigrations(t, all[:len(all)-1])
+	db, err := OpenDB(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := CreateApp(db, "Shop", "octo", "shop", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO buttons (app_id, label, workflow, ref, role, created_at) VALUES (?, 'Old', 'deploy.yml', 'main', 'admin', 1)`, app.ID); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	// Opened by this version: the column is there, 0 for the old button.
+	migrations = all
+	db = openTestDB(t, path)
+	if got := schemaVersion(t, db); got != len(all) {
+		t.Errorf("schema version = %d, want %d", got, len(all))
+	}
+	old, err := GetButton(db, 1)
+	if err != nil || old.Gated {
+		t.Fatalf("the old button: %+v, %v", old, err)
+	}
+
+	b := validButton(app.ID)
+	b.Gated = true
+	if b, err = CreateButton(db, b); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := GetButton(db, b.ID); !got.Gated {
+		t.Errorf("a gated button came back ungated: %+v", got)
+	}
+	b.Gated = false
+	if err := UpdateButton(db, b); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := GetButton(db, b.ID); got.Gated {
+		t.Errorf("the flag was not cleared: %+v", got)
+	}
+	list, _ := ListButtons(db, app.ID)
+	if len(list) != 2 {
+		t.Errorf("list: %+v", list)
+	}
+}

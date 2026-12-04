@@ -19,6 +19,10 @@ import (
 
 // Server holds what every request needs.
 type Server struct {
+	// Version and started fill the line under the tool's name in the sidebar
+	// (OD-33). main sets Version; started is when this process began.
+	Version    string
+	started    time.Time
 	db         *sql.DB
 	loginLimit *loginLimiter
 	clock      func() time.Time // time source for TOTP and sessions; tests may override
@@ -41,6 +45,7 @@ type Server struct {
 // secrets/ folder.
 func NewServer(db *sql.DB, dataDir string) *Server {
 	s := &Server{
+		started:    time.Now(),
 		db:         db,
 		loginLimit: newLoginLimiter(),
 		clock:      time.Now,
@@ -86,10 +91,12 @@ func (s *Server) routes() []route {
 
 		{pattern: "GET /api/history", action: ActionView, handle: s.history},
 		{pattern: "GET /api/security", action: ActionView, handle: s.securitySummary},
+		{pattern: "GET /api/compliance", action: ActionView, handle: s.compliance},
 		{pattern: "GET /api/secrets", action: ActionManageGitHub, handle: s.secretsInventory},
 
 		{pattern: "GET /api/apps", action: ActionView, handle: s.listApps},
 		{pattern: "GET /api/apps/{id}/runs", action: ActionView, handle: s.appRuns},
+		{pattern: "GET /api/apps/{id}/versions", action: ActionView, handle: s.appVersions},
 		{pattern: "GET /api/apps/{id}/assets/{asset_id}/download", action: ActionView, handle: s.downloadAsset},
 		{pattern: "POST /api/apps", action: ActionManageGitHub, handle: s.createApp},
 		{pattern: "POST /api/apps/{id}", action: ActionManageGitHub, handle: s.updateApp},
@@ -101,6 +108,7 @@ func (s *Server) routes() []route {
 		{pattern: "POST /api/buttons/{id}/run", action: ActionPress, handle: s.pressButton},
 
 		{pattern: "GET /api/settings/github", action: ActionManageGitHub, handle: s.githubSettings},
+		{pattern: "POST /api/settings/links", action: ActionSettings, handle: s.saveLinks},
 		{pattern: "GET /api/github/alerts", action: ActionManageGitHub, handle: s.githubAlerts},
 		{pattern: "POST /api/github/accounts", action: ActionManageGitHub, handle: s.createAccount},
 		{pattern: "POST /api/github/accounts/{id}/token", action: ActionManageGitHub, handle: s.setAccountToken},
@@ -248,4 +256,16 @@ func clientIP(r *http.Request) string {
 		}
 	}
 	return remoteIP(r)
+}
+
+// fromLocalProxy: Caddy runs on this machine, so a request that came from
+// loopback may carry X-Forwarded-Proto and X-Forwarded-For. From anywhere else
+// they are a client's own claim and are ignored.
+func fromLocalProxy(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

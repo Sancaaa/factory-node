@@ -30,7 +30,7 @@ func TestStaticServesThePageAndItsFiles(t *testing.T) {
 	}
 
 	// The files the page links to.
-	for _, path := range []string{"/style.css", "/app.js", "/headnode-mark.svg"} {
+	for _, path := range []string{"/style.css", "/app.js", "/factory-node-mark.svg"} {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
 		if rec.Code != 200 || rec.Body.Len() == 0 {

@@ -102,6 +102,7 @@ The tool reads GitHub with one **fine-grained personal access token** for each a
 - **Repository access**: *Only select repositories*, and pick the ones you will add as apps. Private repositories are reachable this way.
 - **Repository permissions**: **Actions: Read and write**, **Contents: Read-only**, **Metadata: Read-only** (GitHub adds Metadata by itself). *Actions: Read and write* is what lets the buttons (FN3) start workflows; *Contents: Read-only* is how the tool reads a workflow file to warn when it lacks `workflow_dispatch` or `request_id`, and how it lists releases and asks GitHub for a release file (FN4). The repositories need the workflow conventions of [conventions.md](conventions.md) before their buttons work.
 - **Secrets: Read-only** is needed only for the **Secrets** page (FN6, admins only), which lists secret names and their age. GitHub never returns a value and the tool never asks for one. Without this permission that page shows the hint *add Secrets: read-only to the token* for each app, and everything else works.
+- **Checks: Read-only** is needed only for the error line of a failed run (FN7): GitHub keeps it as an annotation of the failed job's check run. Without this permission a failed run still shows its jobs as chips, with the hint *add Checks: read-only to the token*, and everything else works. Logs are never read.
 - **Expiration**: pick one (GitHub's own default is fine). The tool shows the date in Settings and warns admins on every page for the last 14 days.
 
 **Add it** in the tool, as an admin:

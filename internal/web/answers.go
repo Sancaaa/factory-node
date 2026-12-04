@@ -1,4 +1,4 @@
-// Copied from infra-node internal/web/answers.go on 2026-12-03, trimmed for factory-node.
+// From otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync.
 
 // Package web is the HTTP side: the checks that keep other websites out
 // (security.go), the login and the roles (auth.go, permissions.go), and the API

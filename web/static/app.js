@@ -16,9 +16,12 @@
 
 // ---------------------------------------------------------------- helpers
 
+// kit:begin dom — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync
 // h("div", {class: "x"}, "text", child) builds a DOM element. Strings become
-// text nodes, never HTML: user names, targets and detail text come from people
-// and must show up as plain text.
+// text nodes, never HTML: user names, host and pod names, and detail text come
+// from people and machines, and anybody who can name a thing can name it
+// "<img onerror=...>". So it must show up as plain text: never put such text
+// into innerHTML.
 function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs || {})) {
@@ -30,6 +33,8 @@ function h(tag, attrs, ...children) {
   return el;
 }
 
+// An icon is one SVG path in a 16x16 box, built with createElementNS (SVG needs
+// its own namespace) and still without innerHTML.
 function icon(pathData) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -39,17 +44,8 @@ function icon(pathData) {
   svg.append(path);
   return svg;
 }
-const ICON_APPS = 'M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z';
-const ICON_SECURITY = 'M8 1.8l5 2v4c0 3-2.1 5.2-5 6.4-2.9-1.2-5-3.4-5-6.4v-4z';
-const ICON_SECRETS = 'M5.5 10.5a3 3 0 1 1 2.1-.9M7.6 9.6L13 4.2M11 6.2l1.6 1.6';
-const ICON_HISTORY ='M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3M8 5v3.2l2 1.3';
-const ICON_USERS = 'M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM1.5 13.5c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4M11 3a2.3 2.3 0 0 1 0 4.4M12 9.7c1.6.4 2.5 1.6 2.5 3.8';
-const ICON_PROFILE = 'M8 7.5a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4zM2.5 14c0-2.6 2.5-4.2 5.5-4.2s5.5 1.6 5.5 4.2';
-const ICON_SETTINGS = 'M2.5 4.5h11M2.5 8h11M2.5 11.5h11M10 3v3M5.5 6.5v3M10.5 10v3';
-const ICON_COPY ='M6 6h7v7.5H6zM3 10V2.5h7';
-const ICON_CHECK = 'M3 8.5l3.2 3L13 4.5';
-const ICON_MORE = 'M3 8h1.2M7.4 8h1.2M11.8 8h1.2';
 
+// A button with a text label.
 function button(label, className, onClick) {
   const b = h('button', { class: className, type: 'button' }, label);
   b.addEventListener('click', onClick);
@@ -84,17 +80,55 @@ function emptyText(text) {
   return h('div', { class: 'empty small' }, text);
 }
 
-function notice(text) {
-  return h('div', { class: 'notice' }, text);
-}
-
+// A status dot: green for good, amber for in progress, red for broken.
 function dot(kind) {
   return h('span', { class: 'dot' + (kind && kind !== 'ok' ? ' ' + kind : '') });
 }
+// kit:end dom
 
-function when(unixSeconds) {
-  return unixSeconds ? new Date(unixSeconds * 1000).toLocaleString() : '—';
+// kit:begin icons — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync
+// The icons the kit's own helpers draw (16 by 16, for icon()). A tool's other
+// icons are its own.
+const ICON_COPY = 'M6 6h7v7.5H6zM3 10V2.5h7';
+const ICON_CHECK = 'M3 8.5l3.2 3L13 4.5';
+const ICON_MORE = 'M3 8h1.2M7.4 8h1.2M11.8 8h1.2';
+// Copied from headnode web/app.js on 2026-12-04 (OD-34).
+const ICON_EXTERNAL = 'M9 2.5h4.5V7M13.5 2.5L7.5 8.5M12 9.5v3A1 1 0 0 1 11 13.5H3.5a1 1 0 0 1-1-1V5A1 1 0 0 1 3.5 4h3';
+// kit:end icons
+
+const ICON_APPS = 'M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z';
+const ICON_SECURITY = 'M8 1.8l5 2v4c0 3-2.1 5.2-5 6.4-2.9-1.2-5-3.4-5-6.4v-4z';
+const ICON_COMPLIANCE = 'M3 4.5l1.3 1.3L6.5 3.5M8.5 4.5h4.5M3 10.5l1.3 1.3 2.2-2.3M8.5 10.5h4.5';
+const ICON_SECRETS = 'M5.5 10.5a3 3 0 1 1 2.1-.9M7.6 9.6L13 4.2M11 6.2l1.6 1.6';
+const ICON_HISTORY ='M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3M8 5v3.2l2 1.3';
+const ICON_USERS = 'M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM1.5 13.5c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4M11 3a2.3 2.3 0 0 1 0 4.4M12 9.7c1.6.4 2.5 1.6 2.5 3.8';
+const ICON_PROFILE = 'M8 7.5a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4zM2.5 14c0-2.6 2.5-4.2 5.5-4.2s5.5 1.6 5.5 4.2';
+const ICON_SETTINGS = 'M2.5 4.5h11M2.5 8h11M2.5 11.5h11M10 3v3M5.5 6.5v3M10.5 10v3';
+
+// The other dashboards this tool links to, in sidebar order: settings key and label.
+const OTHER_DASHBOARDS = [
+  ['headnode_url', 'Headnode'],
+  ['infra_url', 'Infra-node'],
+  ['orchestra_url', 'Orchestra-node'],
+];
+
+// kit:begin links — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync
+// An address goes into an href only when it is https: the server checks the
+// same when it is saved, and this keeps a bad value from ever becoming a link.
+function safeDashboardURL(url) {
+  return typeof url === 'string' && /^https:\/\/[^\s]+$/.test(url) ? url : '';
 }
+
+// The links under the nav: other apps, so each opens in a new tab. Nothing
+// when none is set. OTHER_DASHBOARDS is the tool's own list.
+function otherDashboardLinks() {
+  const links = (me && me.links) || {};
+  const items = OTHER_DASHBOARDS
+    .filter(([key]) => safeDashboardURL(links[key]))
+    .map(([key, label]) => h('a', { href: links[key], target: '_blank', rel: 'noopener noreferrer' }, icon(ICON_EXTERNAL), label + ' ↗'));
+  return items.length > 0 ? [h('div', { class: 'nav-label' }, 'Other dashboards'), ...items] : [];
+}
+// kit:end links
 
 // A link to GitHub. Addresses come from GitHub's answers, so they are data:
 // only one that starts with https://github.com/ becomes a link, anything else
@@ -124,6 +158,35 @@ function unixAgo(seconds) {
   return ago(new Date(seconds * 1000).toISOString());
 }
 
+// kit:begin server-line — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync
+// Copied from headnode web/app.js on 2026-12-04 (OD-33).
+// "3d 4h", "3h 12m" or "12m": how long the server has been up.
+function formatDuration(sec) {
+  const days = Math.floor(sec / 86400);
+  const hours = Math.floor((sec % 86400) / 3600);
+  const minutes = Math.floor((sec % 3600) / 60);
+  if (days > 0) return days + 'd ' + hours + 'h';
+  if (hours > 0) return hours + 'h ' + minutes + 'm';
+  return minutes + 'm';
+}
+
+// The line under the tool's name: the server's version and how long it has
+// been up. /api/me and the login answer carry the version and the start time;
+// the browser counts the uptime, so no request is needed to keep it current.
+function renderServerLine() {
+  const line = document.getElementById('server-line');
+  if (!line) return;
+  if (!me || !me.server_version) {
+    line.textContent = '';
+    return;
+  }
+  const sec = Math.max(0, Math.floor((Date.now() - new Date(me.server_started_at)) / 1000));
+  line.textContent = me.server_version + ' · up ' + formatDuration(sec);
+}
+
+setInterval(renderServerLine, 30000);
+// kit:end server-line
+
 // What a run is doing, in a word, and the colour of its dot.
 function runState(run) {
   if (run.status !== 'completed') {
@@ -133,6 +196,39 @@ function runState(run) {
   if (run.conclusion === 'success') return { text, kind: 'ok' };
   if (run.conclusion === 'failure' || run.conclusion === 'timed_out' || run.conclusion === 'startup_failure') return { text, kind: 'fail' };
   return { text, kind: 'off' };
+}
+
+// Why a run failed (FN7), the same on the card, the App page and a button's
+// last press: the jobs as chips, then the failed job's first error line. The
+// server only sends `failure` for a finished, failed run. Everything in it is
+// text, and a job's link is made only if it is on github.com (ghLink).
+function jobMark(job) {
+  if (job.status !== 'completed') return '⏳';
+  if (job.conclusion === 'success') return '✓';
+  if (job.conclusion === 'failure' || job.conclusion === 'timed_out') return '✗';
+  return '–';
+}
+
+function failureBlock(run) {
+  const f = run.failure;
+  if (!f) return null;
+  const chips = f.jobs.map((job, i) => [
+    i > 0 ? h('span', { class: 'run-meta' }, ' · ') : null,
+    ghLink(job.url, job.name + ' ' + jobMark(job),
+      'job-chip' + (jobMark(job) === '✗' ? ' job-failed' : '')),
+  ]);
+  let note = null;
+  if (f.message) {
+    note = h('div', { class: 'failure-note' },
+      f.failed_job ? f.failed_job + ': ' : '', f.message,
+      f.more > 0 ? [' ', ghLink(run.html_url, '+' + f.more + ' more', 'run-meta')] : null);
+  } else if (f.hint || f.error) {
+    note = h('div', { class: 'failure-note run-meta' }, f.hint || f.error);
+  }
+  if (chips.length === 0 && !note) return null;
+  return h('div', { class: 'failure' },
+    chips.length > 0 ? h('div', { class: 'failure-chips' }, chips) : null,
+    note);
 }
 
 // "4.0 MB" for a file size in bytes.
@@ -152,14 +248,16 @@ function downloadLink(app, asset) {
     asset.name, ' ⤓');
 }
 
-// The clipboard API only works on https and localhost; the old way is the
-// fallback. The helper box goes inside the open dialog: the rest of the page
-// cannot be focused while a dialog is modal.
+// kit:begin copy — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync
+// The clipboard API only works on https and localhost, and a dashboard is often
+// opened over plain http on a LAN address. So when it refuses, a hidden text box
+// is selected and copied the old way. The box goes inside the open dialog if
+// there is one: the rest of the page cannot be focused while a dialog is modal.
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
     return true;
-  } catch (err) { /* not allowed here */ }
+  } catch (err) { /* not allowed here: use the old way */ }
   const box = h('textarea', { class: 'clipboard-helper', readonly: '' });
   box.value = text;
   (document.querySelector('dialog[open]') || document.body).append(box);
@@ -184,13 +282,18 @@ function copyButton(label, getText) {
 function codeBlock(text) {
   return h('div', { class: 'code-block' }, h('pre', {}, text), copyButton('Copy', () => text));
 }
+// kit:end copy
 
+// kit:begin menu — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync
 // The menu of a "⋯" button. At most one is open at a time.
 let openMenu = null;
 
 function closeMenu() {
   if (!openMenu) return;
   openMenu.menu.remove();
+  // so the user button does not stay marked as open
+  const trigger = openMenu.anchor.querySelector('[aria-expanded="true"]');
+  if (trigger) trigger.setAttribute('aria-expanded', 'false');
   openMenu = null;
 }
 
@@ -220,11 +323,54 @@ document.addEventListener('mousedown', (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closeMenu();
 });
+// kit:end menu
 
+// kit:begin user — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync
+// Copied from headnode web/app.js (renderUserBox) on 2026-12-04, OD-31.
+const PICTURE = '/sadaharu.jpg'; // the same picture for every user (headnode's D-69)
+
+function roleLabel(role) {
+  return role.charAt(0).toUpperCase() + role.slice(1);
+}
+
+// The user block at the bottom of the sidebar: picture, name and role as one
+// button. It opens a small menu with Profile and Log out, so a stray click
+// cannot log anyone out (headnode's docs/design.md).
+function userBlock() {
+  const anchor = h('div', { class: 'menu-anchor user-anchor' });
+  const trigger = h('button', { class: 'user user-button', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
+    h('img', { class: 'avatar', src: PICTURE, alt: '' }),
+    h('div', { class: 'user-text' },
+      h('div', { class: 'user-name' }, me.username),
+      h('div', { class: 'sub' }, roleLabel(me.role))));
+  trigger.addEventListener('click', () => {
+    const wasOpen = openMenu && openMenu.anchor === anchor;
+    closeMenu();
+    if (wasOpen) return;
+    const profile = h('a', { class: 'menu-item', href: '#/profile', role: 'menuitem' }, 'Profile');
+    profile.addEventListener('click', () => closeMenu());
+    const logOut = button('Log out', 'menu-item danger-text', async () => {
+      closeMenu();
+      await api('POST', '/api/logout');
+      showLogin();
+    });
+    const menu = h('div', { class: 'menu user-menu', role: 'menu' }, profile, logOut);
+    anchor.append(menu);
+    openMenu = { anchor, menu };
+    trigger.setAttribute('aria-expanded', 'true');
+  });
+  anchor.append(trigger);
+  return anchor;
+}
+// kit:end user
+
+// kit:begin api — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync
 // One place for talking to the server. It never throws on an HTTP error: the
-// caller looks at ok / status / data. A 401 anywhere but the login itself means
-// the session is over (it expired, or somebody ended it), so it goes back to
-// the login page at once.
+// caller looks at ok / status / data. data is always an object, and when ok is
+// false data.error always holds a sentence to show, so a caller never has to
+// guard against a missing body (OD-32). A 401 anywhere but the login itself
+// means the session is over (it expired, or somebody ended it), so it goes
+// back to the login page at once.
 async function api(method, path, body) {
   const options = { method };
   if (body !== undefined) {
@@ -245,22 +391,44 @@ async function api(method, path, body) {
   return { ok: resp.ok, status: resp.status, data };
 }
 
+function sessionEnded() {
+  if (me) showLogin('Your session ended. Log in again.');
+}
+
+// The usual onSubmit of a dialog: send the request, and give back the error
+// sentence when it failed, or nothing when it worked.
+async function submitting(method, path, body) {
+  const r = await api(method, path, body);
+  return r.ok ? null : r.data.error;
+}
+// kit:end api
+
+// kit:begin dialog — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync
 // A pop-up form on the browser's own <dialog>. onSubmit returns an error
-// sentence to show (the dialog stays open), or nothing when it worked.
-function openDialog({ title, body, submitLabel, danger = false, onSubmit }) {
+// sentence to show (the dialog stays open), KEEP_OPEN when the dialog showed a
+// result of its own, or nothing when it worked. With no submitLabel the dialog
+// only shows something, and its one button is Close.
+const KEEP_OPEN = Symbol('keep the dialog open');
+
+function openDialog({ title, body, submitLabel, danger = false, wide = false, busyLabel = 'Working…', onSubmit }) {
   const error = h('div', { class: 'form-error', role: 'alert' });
   const submit = h('button', { class: danger ? 'btn btn-danger' : 'btn btn-primary', type: 'submit' }, submitLabel);
-  const cancel = button('Cancel', 'btn', () => dlg.close());
+  const cancel = button(submitLabel ? 'Cancel' : 'Close', 'btn', () => dlg.close());
   const form = h('form', {}, h('h2', { class: 'dialog-title' }, title), body, error,
-    h('div', { class: 'dialog-actions' }, cancel, submit));
-  const dlg = h('dialog', { class: 'dialog' }, form);
+    h('div', { class: 'dialog-actions' }, cancel, submitLabel ? submit : null));
+  const dlg = h('dialog', { class: wide ? 'dialog dialog-wide' : 'dialog' }, form);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     submit.disabled = true;
-    submit.textContent = 'Working…';
+    submit.textContent = busyLabel; // some actions take a few seconds
     error.textContent = '';
     const message = await onSubmit();
+    if (message === KEEP_OPEN) {
+      submit.disabled = false;
+      submit.textContent = submitLabel;
+      return;
+    }
     if (message) {
       error.textContent = message;
       submit.disabled = false;
@@ -274,12 +442,7 @@ function openDialog({ title, body, submitLabel, danger = false, onSubmit }) {
   dlg.showModal();
   return dlg;
 }
-
-// Runs a request from a dialog and turns a failure into the sentence to show.
-async function submitting(method, path, body) {
-  const r = await api(method, path, body);
-  return r.ok ? null : r.data.error;
-}
+// kit:end dialog
 
 // ------------------------------------------------------------------- login
 
@@ -287,24 +450,68 @@ const view = document.getElementById('view');
 const nav = document.getElementById('nav');
 let me = null; // the person who is logged in, from /api/me
 
-// The login is up to two steps, decided by the server (OD-22): the password
-// first, and then either "set up your authenticator" (the first login, and
-// after a reset) or "enter the code". Neither step gives a cookie until the
-// code is right.
+// Called by the kit's showLogin: what is shown only to somebody logged in goes.
+function leaveApp() {
+  document.getElementById('banner').replaceChildren();
+}
+
+// kit:begin login — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync
+// The tool's name and logo, read from the sidebar, so the login screens show
+// each tool's own (OD-35) and this code names none.
+function toolName() {
+  return document.querySelector('.sidebar .org-text').firstElementChild.textContent.trim();
+}
+
+function loginHeading() {
+  const logo = document.querySelector('.sidebar .org-logo');
+  return h('div', { class: 'org' }, h('img', { class: 'org-logo', src: logo.getAttribute('src'), alt: '' }), toolName());
+}
+
+function codeInput() {
+  return input({ type: 'text', name: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '12', placeholder: '123456', required: '' });
+}
+
+// The second step of a login: the password again with the one-time code. The
+// password is held only in this closure, never stored.
+function submitCode(form, username, password, code, error, submit) {
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    submit.disabled = true;
+    error.textContent = '';
+    const r = await api('POST', '/api/login', { username, password, code: code.value.trim() });
+    if (!r.ok) {
+      error.textContent = r.data.error;
+      code.value = '';
+      code.focus();
+      submit.disabled = false;
+      return;
+    }
+    me = r.data;
+    showApp();
+  });
+}
+
+// The login page: the sidebar is hidden (body.logged-out) and the card sits on
+// the app background. Every account has two-factor authentication (OD-22), so
+// a right password leads to the code step, or to setting it up the first time.
 function showLogin(message) {
   me = null;
+  closeMenu();
+  leaveApp();
+  document.title = 'Log in · ' + toolName();
   document.body.classList.add('logged-out');
   document.querySelectorAll('dialog').forEach((d) => d.close());
-  document.getElementById('banner').replaceChildren();
+  document.getElementById('nav').replaceChildren();
+  document.getElementById('sidebar-foot').replaceChildren();
+  document.getElementById('server-line').textContent = '';
 
   const name = input({ type: 'text', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: '' });
   const password = input({ type: 'password', name: 'password', autocomplete: 'current-password', required: '' });
   const error = h('div', { class: 'form-error', role: 'alert' }, message || '');
   const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Log in');
   const form = h('form', { class: 'login' },
-    h('h1', {}, 'factory-node'),
-    h('p', { class: 'desc' }, 'Log in to run and watch your apps.'),
-    field('User name', name),
+    loginHeading(),
+    field('Username', name),
     field('Password', password),
     error, submit);
 
@@ -334,33 +541,7 @@ function showLogin(message) {
   });
 
   view.replaceChildren(form);
-  nav.replaceChildren();
-  document.getElementById('sidebar-foot').replaceChildren();
   name.focus();
-}
-
-function codeInput() {
-  return input({ type: 'text', name: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '8', placeholder: '123456', required: '' });
-}
-
-// The second step of the login: sends the code with the password again (the
-// server keeps nothing between the two steps).
-function submitCode(form, username, password, code, error, submit) {
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    submit.disabled = true;
-    error.textContent = '';
-    const r = await api('POST', '/api/login', { username, password, code: code.value });
-    if (!r.ok) {
-      error.textContent = r.data.error;
-      code.value = '';
-      code.focus();
-      submit.disabled = false;
-      return;
-    }
-    me = r.data;
-    showApp();
-  });
 }
 
 function showTOTPSetup(username, password, secret, otpauthURI) {
@@ -369,14 +550,15 @@ function showTOTPSetup(username, password, secret, otpauthURI) {
   const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Verify and log in');
   const back = button('Back', 'btn', () => showLogin());
   const form = h('form', { class: 'login login-wide' },
-    h('h1', {}, 'factory-node'),
-    h('p', { class: 'desc' }, 'Set up two-factor authentication before signing in. Add this key to an authenticator app, then enter the 6-digit code.'),
-    h('div', { class: 'cmd-label-plain' }, 'Secret key (Base32)'),
+    loginHeading(),
+    h('p', { class: 'sub' }, 'Two-factor authentication is required for every account. Add this key to your authenticator app (Google Authenticator, 1Password, Authy, etc.), then enter the 6-digit code.'),
+    h('div', { class: 'login-label' }, 'Secret key (Base32)'),
     codeBlock(secret),
-    h('div', { class: 'cmd-label-plain' }, 'Authenticator URI'),
+    h('div', { class: 'login-label' }, 'Authenticator URI'),
     codeBlock(otpauthURI),
-    field('One-time code', code, '6 digits from your authenticator app.'),
-    error, submit, back);
+    field('One-time code', code),
+    h('div', { class: 'login-back' }, back),
+    error, submit);
   submitCode(form, username, password, code, error, submit);
 
   view.replaceChildren(form);
@@ -386,22 +568,20 @@ function showTOTPSetup(username, password, secret, otpauthURI) {
 function showTOTPCode(username, password) {
   const code = codeInput();
   const error = h('div', { class: 'form-error', role: 'alert' });
-  const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Log in');
+  const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Verify');
   const back = button('Back', 'btn', () => showLogin());
   const form = h('form', { class: 'login' },
-    h('h1', {}, 'factory-node'),
-    h('p', { class: 'desc' }, 'Enter the 6-digit code from your authenticator app.'),
+    loginHeading(),
+    h('p', { class: 'sub' }, 'Enter the 6-digit code from your authenticator app for ' + username + '.'),
     field('One-time code', code),
-    error, submit, back);
+    h('div', { class: 'login-back' }, back),
+    error, submit);
   submitCode(form, username, password, code, error, submit);
 
   view.replaceChildren(form);
   code.focus();
 }
-
-function sessionEnded() {
-  if (me) showLogin('Your session ended. Log in again.');
-}
+// kit:end login
 
 // ------------------------------------------------------------------- pages
 
@@ -451,13 +631,16 @@ async function appsPage(container) {
 function appCard(app) {
   const runs = app.runs.map((run) => {
     const state = runState(run);
-    return h('div', { class: 'run-line' },
-      dot(state.kind),
-      h('span', { class: 'run-name' }, run.name || 'workflow'),
-      h('span', {}, state.text),
-      h('span', { class: 'run-meta' }, run.head_branch || ''),
-      h('span', { class: 'run-meta' }, ago(run.created_at)),
-      ghLink(run.html_url, 'GitHub ↗', 'run-meta'));
+    return [
+      h('div', { class: 'run-line' },
+        dot(state.kind),
+        h('span', { class: 'run-name' }, run.name || 'workflow'),
+        h('span', {}, state.text),
+        h('span', { class: 'run-meta' }, run.head_branch || ''),
+        h('span', { class: 'run-meta' }, ago(run.created_at)),
+        ghLink(run.html_url, 'GitHub ↗', 'run-meta')),
+      failureBlock(run),
+    ];
   });
   return h('section', { class: 'card' },
     h('div', { class: 'card-head' },
@@ -467,6 +650,7 @@ function appCard(app) {
     !app.error && runs.length === 0 ? emptyText('No runs yet on ' + (app.default_branch || 'the default branch') + '.') : null,
     runs,
     cardRelease(app),
+    cardEnvironments(app),
     app.buttons.length > 0 ? h('div', { class: 'button-lines' }, app.buttons.map((b) => buttonLine(app, b))) : null);
 }
 
@@ -483,6 +667,18 @@ function cardRelease(app) {
   // The repository's own error is already on the card; do not say it twice.
   if (app.release_error && !app.error) return h('div', { class: 'form-error' }, 'Releases: ' + app.release_error);
   return null;
+}
+
+// Where each version runs (FN8), in one line: "staging v1.0.4 · production
+// v1.0.2 (2 behind)". The server sends none when it could not read the runs.
+function cardEnvironments(app) {
+  if (!app.environments || app.environments.length === 0) return null;
+  return h('div', { class: 'run-line' }, app.environments.map((env, i) => [
+    i > 0 ? h('span', { class: 'run-meta' }, '·') : null,
+    h('span', { class: 'run-name' }, env.name),
+    h('span', {}, env.version),
+    env.behind > 0 ? h('span', { class: 'run-meta' }, '(' + env.behind + ' behind)') : null,
+  ]));
 }
 
 // ----------------------------------------------------------------- buttons
@@ -505,7 +701,7 @@ function lastPress(last) {
       const link = ghLink(last.run_url, 'GitHub ↗', 'run-meta');
       if (last.run) {
         const state = runState(last.run);
-        return [dot(state.kind), h('span', {}, state.text), who, link];
+        return [dot(state.kind), h('span', {}, state.text), who, link, failureBlock(last.run)];
       }
       return [dot('off'), h('span', {}, 'run found'), who, link,
         last.run_error ? h('div', { class: 'form-error press-note' }, last.run_error) : null];
@@ -520,7 +716,10 @@ function buttonLine(app, btn) {
   const run = btn.can_press
     ? button(label, 'btn btn-small', () => pressDialog(app, btn))
     : h('button', { class: 'btn btn-small', type: 'button', disabled: '', title: 'Only ' + btn.role + 's can press this button.' }, label);
-  return h('div', { class: 'button-line' }, run, lastPress(btn.last));
+  const gated = btn.gated
+    ? h('span', { class: 'tag', title: 'Refused when the security summary is missing, stale or has critical findings.' }, 'gated')
+    : null;
+  return h('div', { class: 'button-line' }, run, gated, lastPress(btn.last));
 }
 
 // The confirm dialog of a press. Nothing is hidden, for learning: it shows the
@@ -560,6 +759,46 @@ function pressDialog(app, btn) {
   Object.values(asked).forEach((el) => el.addEventListener('input', showCall));
   showCall();
 
+  // The same press, as the dialog sends it. A reason is only sent to override
+  // the security gate; the server decides whether it is accepted.
+  function send(reason) {
+    const values = {};
+    for (const [name, el] of Object.entries(asked)) values[name] = el.value;
+    const body = { confirm: confirm ? confirm.value : '', values };
+    if (reason) body.override_reason = reason;
+    return api('POST', '/api/buttons/' + btn.id + '/run', body);
+  }
+
+  // What the gate said is data from the server and goes in as text. Only an
+  // admin gets the reason field; the server refuses everybody else anyway.
+  const gateBox = h('div', { class: 'gate-box' });
+  function showGate(problems) {
+    const parts = [
+      h('div', { class: 'cmd-label-plain' }, 'Why the security gate refused'),
+      h('ul', { class: 'gate-list' }, problems.map((p) => h('li', {}, p))),
+    ];
+    if (isAdmin()) {
+      const reason = h('textarea', { class: 'input', rows: '3', maxlength: '500', placeholder: 'Why is it safe to run anyway? 10 to 500 characters, one line.' });
+      const message = h('div', { class: 'form-error', role: 'alert' });
+      const go = button('Override and run', 'btn btn-danger', async () => {
+        go.disabled = true;
+        message.textContent = '';
+        const r = await send(reason.value);
+        if (r.ok || r.status === 502) {
+          dlg.close();
+          route();
+          return;
+        }
+        message.textContent = r.data.error;
+        go.disabled = false;
+      });
+      parts.push(field('Reason for the override', reason, 'It goes to History with the summaries it overrides.'), message, go);
+    } else {
+      parts.push(h('p', { class: 'sub' }, 'An admin can override with a reason.'));
+    }
+    gateBox.replaceChildren(...parts);
+  }
+
   const dlg = openDialog({
     title: 'Run ' + btn.label + '?',
     submitLabel: 'Run',
@@ -570,11 +809,16 @@ function pressDialog(app, btn) {
       confirm ? field('Type the app name to confirm', confirm, 'Type ' + app.name + ' exactly.') : null,
       h('div', { class: 'cmd-label-plain' }, 'The call this makes to GitHub'),
       h('div', { class: 'api-call' }, call),
+      gateBox,
     ],
     onSubmit: async () => {
-      const values = {};
-      for (const [name, el] of Object.entries(asked)) values[name] = el.value;
-      const r = await api('POST', '/api/buttons/' + btn.id + '/run', { confirm: confirm ? confirm.value : '', values });
+      gateBox.replaceChildren();
+      const r = await send('');
+      // The security gate (FN9) refused: list why, and offer the override.
+      if (r.status === 409 && Array.isArray(r.data.gate)) {
+        showGate(r.data.gate);
+        return 'The security gate refused this press.';
+      }
       // Started, or refused by GitHub: either way the card has something new to show.
       if (r.ok || r.status === 502) route();
       return r.ok ? null : r.data.error;
@@ -621,7 +865,7 @@ function inputRow(inp, remove) {
 // list; a file name can also be typed. The ref and the inputs are the admin's:
 // an operator never types them.
 function buttonDialog(app, workflows, existing) {
-  const b = existing || { label: '', workflow: '', ref: 'main', inputs: [], role: 'operator', strong_confirm: false, position: null };
+  const b = existing || { label: '', workflow: '', ref: 'main', inputs: [], role: 'operator', strong_confirm: false, gated: false, position: null };
   const label = input({ type: 'text', autocomplete: 'off', maxlength: '40', value: b.label, required: '' });
   const files = workflows.map((w) => ({ file: w.path.split('/').pop(), name: w.name }));
   const list = h('datalist', { id: 'workflow-files' },
@@ -632,6 +876,7 @@ function buttonDialog(app, workflows, existing) {
     h('option', { value: 'operator', selected: b.role === 'operator' }, 'operators and admins'),
     h('option', { value: 'admin', selected: b.role === 'admin' }, 'admins only'));
   const strong = h('input', { type: 'checkbox', checked: b.strong_confirm ? '' : null });
+  const gated = h('input', { type: 'checkbox', checked: b.gated ? '' : null });
   const position = positionInput(b.position);
 
   const rows = h('div');
@@ -661,6 +906,7 @@ function buttonDialog(app, workflows, existing) {
       field('Ref', ref, 'The branch or tag to run on, such as main. An operator cannot change it.'),
       field('Who may press it', role),
       h('label', { class: 'check' }, strong, 'Strong confirm: the app name must be typed (for production)'),
+      h('label', { class: 'check' }, gated, 'Gated: refuse the press when the security summary is missing, stale or has critical findings'),
       field('Position', position, 'Optional: lower comes first.'),
       h('div', { class: 'cmd-label-plain' }, 'Inputs'),
       h('p', { class: 'sub' }, 'Fixed inputs are sent as they are. An asked input is typed by the person who presses, and must match its pattern as a whole. The tool adds request_id itself.'),
@@ -670,7 +916,7 @@ function buttonDialog(app, workflows, existing) {
     onSubmit: async () => {
       const req = {
         label: label.value, workflow: workflow.value, ref: ref.value,
-        role: role.value, strong_confirm: strong.checked,
+        role: role.value, strong_confirm: strong.checked, gated: gated.checked,
         inputs: Array.from(rows.children).map((row) => row.read()),
       };
       if (position.value !== '') req.position = Number(position.value);
@@ -721,6 +967,7 @@ async function appPage(container, idText) {
   const status = h('div');
   const buttonsBox = h('div');
   const releasesBox = h('div');
+  const versionsBox = h('div');
   let seconds = 10;
   let drawnWorkflows = null;
   let drawnButtons = null;
@@ -737,7 +984,8 @@ async function appPage(container, idText) {
     workflows = data.workflows;
     const app = data.app;
     const rows = data.buttons.map((b) => h('tr', {},
-      h('td', { class: 'name' }, b.label, b.strong_confirm ? h('span', { class: 'tag' }, 'name to confirm') : null),
+      h('td', { class: 'name' }, b.label, b.strong_confirm ? h('span', { class: 'tag' }, 'name to confirm') : null,
+        b.gated ? h('span', { class: 'tag' }, 'gated') : null),
       h('td', {}, b.workflow),
       h('td', {}, b.ref),
       h('td', {}, b.role),
@@ -785,6 +1033,40 @@ async function appPage(container, idText) {
           a.sha256 ? h('span', { class: 'run-meta digest' }, 'SHA-256 ' + a.sha256) : null)))));
   }
 
+  // "Where it runs" and the "Commit trail" (FN8), from the server's own route.
+  // Everything in it is text, and a link only if it is on github.com (ghLink).
+  // There is nothing in these sections to keep open, so they are redrawn each time.
+  function drawVersions(v) {
+    const where = sectionHead('Where it runs',
+      'The last successful deploy of each environment, read from the last 100 runs of the repository. An environment with no successful deploy among them does not show.');
+    if (!v.ok) {
+      versionsBox.replaceChildren(where, h('div', { class: 'form-error' }, v.data.error));
+      return;
+    }
+    const d = v.data;
+    const unknown = d.unknown_deploys === 1 ? '1 deploy run with an unknown environment' : d.unknown_deploys + ' deploy runs with an unknown environment';
+    versionsBox.replaceChildren(
+      where,
+      h('div', { class: 'run-line' }, h('span', { class: 'run-meta' }, 'Latest release'), h('span', { class: 'run-name' }, d.latest_release || 'none')),
+      d.releases_error ? h('div', { class: 'run-meta' }, 'Releases could not be read, so "behind" is not shown: ' + d.releases_error) : null,
+      d.environments.length === 0 ? emptyText('No successful deploy among the last 100 runs.') : null,
+      d.environments.map((e) => h('div', { class: 'run-line' },
+        h('span', { class: 'run-name' }, e.name),
+        h('span', {}, e.version),
+        e.behind > 0 ? h('span', { class: 'tag' }, e.behind + ' behind') : null,
+        e.short ? ghLink(e.commit_url, e.short, 'sha') : null,
+        ghLink(e.run_url, ago(e.ran_at), 'run-meta'))),
+      d.unknown_deploys > 0 ? h('div', { class: 'run-meta' }, unknown) : null,
+      sectionHead('Commit trail', 'The last 10 commits of the default branch that have runs, with the runs of each one in pipeline order.'),
+      d.trail.length === 0 ? emptyText('No runs of the default branch yet.') : null,
+      d.trail.map((row) => h('div', { class: 'run-line' },
+        ghLink(row.url, row.short, 'sha'),
+        row.steps.map((s, i) => [
+          i > 0 ? h('span', { class: 'run-meta' }, ' → ') : null,
+          ghLink(s.run_url, s.label + ' ' + jobMark(s), 'step' + (jobMark(s) === '✗' ? ' step-failed' : '')),
+        ]))));
+  }
+
   function address() {
     let url = '/api/apps/' + id + '/runs?';
     if (workflow) url += 'workflow=' + encodeURIComponent(workflow) + '&';
@@ -794,7 +1076,7 @@ async function appPage(container, idText) {
 
   // Returns the answer, or null when it was an error (which is shown).
   async function load() {
-    const r = await api('GET', address());
+    const [r, versions] = await Promise.all([api('GET', address()), api('GET', '/api/apps/' + id + '/versions')]);
     if (!r.ok) {
       status.replaceChildren(notice(r.data.error));
       return null;
@@ -802,6 +1084,7 @@ async function appPage(container, idText) {
     status.replaceChildren();
     seconds = r.data.refresh_seconds || 10;
     drawButtons(r.data);
+    drawVersions(versions);
     drawReleases(r.data);
 
     // The workflow list is only rebuilt when it changed, so a refresh does not
@@ -818,7 +1101,7 @@ async function appPage(container, idText) {
       const state = runState(run);
       return h('tr', {},
         h('td', { class: 'name' }, run.name || 'workflow'),
-        h('td', { class: 'wrap' }, run.display_title || ''),
+        h('td', { class: 'wrap' }, run.display_title || '', failureBlock(run)),
         h('td', {}, dot(state.kind), state.text),
         h('td', {}, run.head_branch || ''),
         h('td', { class: 'num sub' }, ago(run.created_at)),
@@ -848,6 +1131,7 @@ async function appPage(container, idText) {
   container.replaceChildren(
     pageHead(first.app.name, null, h('a', { href: '#/apps', class: 'btn' }, '← All apps'), ghLink(first.app.url, first.app.owner + '/' + first.app.repo, 'btn')),
     buttonsBox,
+    versionsBox,
     releasesBox,
     sectionHead('Runs', 'The last 20 runs of the repository.'),
     filterForm,
@@ -976,6 +1260,54 @@ async function secretsPage(container) {
         h('tbody', {}, apps.map(secretRows))));
 }
 
+// The Compliance page (FN9): which workflows of the shared pipelines repository
+// each app calls, and whether each call is pinned to the newest release. Read
+// when opened, with no refresh timer. The workflow text and the tag comments
+// come from GitHub and go in as text.
+function complianceCall(call) {
+  const pin = call.pinned ? call.ref.slice(0, 7) : call.ref;
+  let mark = h('span', { class: 'sub' }, 'pinned');
+  if (call.state === 'current') mark = h('span', { class: 'pipe-ok' }, '✓ current');
+  if (call.state === 'behind') mark = h('span', { class: 'pipe-warn' }, 'behind' + (call.latest_tag ? ': latest is ' + call.latest_tag : ''));
+  if (call.state === 'not-pinned') mark = h('span', { class: 'pipe-warn', title: 'A tag or branch can move. Pin the commit sha.' }, 'not pinned');
+  return h('div', { class: 'pipe-call', title: call.workflow },
+    h('span', { class: 'sha' }, call.file + ' @' + pin), call.tag ? ' (' + call.tag + ')' : null, ' ', mark,
+    h('span', { class: 'run-meta' }, ' in ' + call.workflow.split('/').pop()));
+}
+
+async function compliancePage(container) {
+  const r = await api('GET', '/api/compliance');
+  if (!r.ok) {
+    container.replaceChildren(pageHead('Compliance'), notice(r.data.error));
+    return;
+  }
+  const { apps, pipelines, latest_tag, latest_error } = r.data;
+  let latest = null;
+  if (latest_error) latest = notice('The latest ' + pipelines + ' release could not be read: ' + latest_error);
+  else if (latest_tag) latest = h('p', {}, 'Latest ' + pipelines + ' release: ', h('strong', {}, latest_tag));
+
+  function row(app) {
+    let calls;
+    if (app.error) calls = h('div', { class: 'sec-problem' }, app.error);
+    else if (app.calls.length === 0) calls = h('span', { class: 'sub' }, 'no calls to ' + pipelines);
+    else calls = app.calls.map(complianceCall);
+    return h('tr', {},
+      h('td', { class: 'name' }, h('a', { href: '#/apps/' + app.id }, app.name)),
+      h('td', { class: 'wrap' }, calls),
+      h('td', { class: 'wrap' }, app.flagged ? h('span', { class: 'pipe-warn' }, '⚠ ' + app.flag) : (app.error ? '—' : '✓')));
+  }
+
+  container.replaceChildren(
+    pageHead('Compliance',
+      'The ' + pipelines + ' workflows each app calls, found in its workflow files, and whether each is pinned to the newest release. An app that does not call security.yml is flagged.'),
+    latest,
+    apps.length === 0
+      ? emptyText('No apps yet.')
+      : h('table', {},
+        h('thead', {}, h('tr', {}, th('App'), th('Calls to pipelines'), th('Status'))),
+        h('tbody', {}, apps.map(row))));
+}
+
 // What History's "What" column says for each action the server writes. An
 // action that is not here is shown as it is written.
 const ACTION_TEXT = {
@@ -999,6 +1331,8 @@ const ACTION_TEXT = {
   'button.remove': 'Remove button',
   'button.press': 'Press button',
   'button.run': 'Run of a button press',
+  'button.gate.refused': 'Security gate refused a press',
+  'button.gate.override': 'Override the security gate',
   'release.download': 'Download release file',
   'user.create': 'Create user',
   'user.role': 'Change role',
@@ -1008,6 +1342,7 @@ const ACTION_TEXT = {
   'user.enable': 'Enable user',
   'password.change': 'Change own password',
   'sessions.revoke_others': 'Sign out other sessions',
+  'settings.links': 'Other dashboards changed',
 };
 const RESULT_CLASS = { ok: 'st-ok', refused: 'st-refused', failed: 'st-failed' };
 
@@ -1020,6 +1355,18 @@ function detailCell(e) {
   return [e.detail.slice(0, found.index), ghLink(found[0], found[0]), e.detail.slice(found.index + found[0].length)];
 }
 
+// kit:begin account — from otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync
+// The pages for the accounts: History, Users and Profile. Each tool keeps its
+// own words for them (ROLE_HELP, ACTION_TEXT, RESULT_CLASS, detailCell).
+function notice(text) {
+  return h('div', { class: 'notice' }, text);
+}
+
+function when(unixSeconds) {
+  return unixSeconds ? new Date(unixSeconds * 1000).toLocaleString() : '—';
+}
+
+// History: who did what, newest first, 50 at a time.
 async function historyPage(container) {
   const body = h('tbody');
   const more = button('Load more', 'btn', () => load());
@@ -1061,11 +1408,6 @@ async function historyPage(container) {
 }
 
 const ROLES = ['viewer', 'operator', 'admin'];
-const ROLE_HELP = {
-  viewer: 'Can look at everything, and change nothing.',
-  operator: 'Can also press the buttons made for operators.',
-  admin: 'Can do everything, including managing users.',
-};
 
 function roleSelect(current) {
   return h('select', { class: 'input' },
@@ -1117,7 +1459,7 @@ function createUserDialog() {
     title: 'Create user',
     submitLabel: 'Create',
     body: [
-      field('User name', name, 'Lowercase letters, digits, dot, dash or underscore.'),
+      field('Username', name, 'Lowercase letters, digits, dot, dash or underscore.'),
       field('Password', password, 'At least 10 characters. Tell them to change it on their Profile page. They set up an authenticator app at their first login.'),
       field('Role', role),
     ],
@@ -1188,6 +1530,87 @@ function disableDialog(u) {
   });
 }
 
+async function profilePage(container) {
+  const r = await api('GET', '/api/me/sessions');
+  const sessions = r.ok ? r.data.sessions : [];
+
+  const others = sessions.filter((s) => !s.current).length;
+  const signOutOthers = button('Sign out everywhere else', 'btn', async () => {
+    signOutOthers.disabled = true;
+    await api('POST', '/api/me/sessions/revoke-others');
+    route();
+  });
+  signOutOthers.disabled = others === 0;
+
+  container.replaceChildren(
+    pageHead('Profile'),
+    h('dl', { class: 'facts' },
+      h('dt', {}, 'Username'), h('dd', {}, me.username),
+      h('dt', {}, 'Role'), h('dd', {}, me.role, h('span', { class: 'sub' }, ' — ' + ROLE_HELP[me.role])),
+      h('dt', {}, 'Password'), h('dd', {}, button('Change password…', 'btn btn-small', changePasswordDialog)),
+      h('dt', {}, 'Two-factor authentication'), h('dd', {},
+        me.totp_enabled ? 'Enabled (TOTP)' : 'Not set up',
+        me.totp_enabled ? button('Reset authenticator…', 'btn btn-small', resetMyTOTPDialog) : null)),
+    sectionHead('Sessions', 'Where you are logged in. A session ends after seven days.', signOutOthers),
+    r.ok
+      ? h('table', {},
+        h('thead', {}, h('tr', {}, th('Signed in'), th('Last used'), th('From'), th('Browser'))),
+        h('tbody', {}, sessions.map((s) => h('tr', {},
+          h('td', { class: 'num' }, when(s.created_at), s.current ? h('span', { class: 'tag' }, 'this one') : null),
+          h('td', { class: 'num' }, when(s.last_used_at)),
+          h('td', {}, s.ip),
+          h('td', { class: 'wrap sub', title: s.user_agent }, s.user_agent.slice(0, 60))))))
+      : notice(r.data.error));
+}
+
+function changePasswordDialog() {
+  const current = input({ type: 'password', autocomplete: 'current-password', required: '' });
+  const next = input({ type: 'password', autocomplete: 'new-password', required: '' });
+  const again = input({ type: 'password', autocomplete: 'new-password', required: '' });
+  openDialog({
+    title: 'Change your password',
+    submitLabel: 'Change password',
+    body: [
+      field('Current password', current),
+      field('New password', next, 'At least 10 characters. Your other sessions are signed out.'),
+      field('New password again', again),
+    ],
+    onSubmit: async () => {
+      if (next.value !== again.value) return 'The two new passwords are not the same.';
+      const message = await submitting('POST', '/api/me/password', { current: current.value, new: next.value });
+      if (!message) route();
+      return message;
+    },
+  });
+}
+
+function resetMyTOTPDialog() {
+  const password = input({ type: 'password', autocomplete: 'current-password', required: '' });
+  const code = codeInput();
+  openDialog({
+    title: 'Reset your authenticator',
+    submitLabel: 'Reset authenticator',
+    danger: true,
+    body: [
+      h('p', {}, 'This signs you out everywhere and clears your current authenticator key. You will set up a new authenticator on your next login.'),
+      field('Current password', password),
+      field('Current one-time code', code, 'Enter the 6-digit code from your current authenticator app.'),
+    ],
+    onSubmit: async () => {
+      const message = await submitting('POST', '/api/me/totp/reset', { password: password.value, code: code.value });
+      if (!message) showLogin('Your authenticator was reset. Log in to set up a new one.');
+      return message;
+    },
+  });
+}
+// kit:end account
+
+const ROLE_HELP = {
+  viewer: 'Can look at everything, and change nothing.',
+  operator: 'Can also press the buttons made for operators.',
+  admin: 'Can do everything, including managing users.',
+};
+
 // Settings (admin): the GitHub accounts with their tokens, and the apps. The
 // tokens are write-only: this page can set one, replace it or test it, and never
 // shows it. Every handler it calls is behind ActionManageGitHub on the server.
@@ -1250,7 +1673,47 @@ async function settingsPage(container) {
       ? emptyText('No apps yet.')
       : h('table', {},
         h('thead', {}, h('tr', {}, th('Position'), th('Name'), th('Repository'), th('', 'col-act'))),
-        h('tbody', {}, appRows)));
+        h('tbody', {}, appRows)),
+    h('h2', {}, 'Other dashboards'),
+    otherDashboardsForm());
+}
+
+// One address for each other dashboard (OD-34). Every key is sent each time,
+// because the server refuses a body that misses one.
+function otherDashboardsForm() {
+  const links = (me && me.links) || {};
+  const inputs = OTHER_DASHBOARDS.map(([key]) =>
+    input({ type: 'url', placeholder: 'https://…', value: links[key] || '' }));
+  const message = h('div', { role: 'status' });
+  const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Save');
+
+  const form = h('form', {},
+    OTHER_DASHBOARDS.map(([, label], i) => field(label + ' address', inputs[i])),
+    h('p', { class: 'sub' }, 'Only https:// addresses. An empty field hides that link for everybody.'),
+    message,
+    h('p', {}, save));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const body = {};
+    OTHER_DASHBOARDS.forEach(([key], i) => { body[key] = inputs[i].value; });
+    save.disabled = true;
+    const result = await api('POST', '/api/settings/links', body);
+    save.disabled = false;
+    if (!result.ok) {
+      message.className = 'form-error';
+      message.textContent = result.data.error;
+      return;
+    }
+    me.links = {};
+    for (const [key, value] of Object.entries(result.data)) {
+      if (value) me.links[key] = value;
+    }
+    // renderNav(), not route(): route() would redraw this page and wipe the message below.
+    renderNav();
+    message.className = 'st-ok';
+    message.textContent = 'Saved.';
+  });
+  return form;
 }
 
 function addAccountDialog() {
@@ -1395,90 +1858,17 @@ function removeAppDialog(app) {
   });
 }
 
-async function profilePage(container) {
-  const r = await api('GET', '/api/me/sessions');
-  const sessions = r.ok ? r.data.sessions : [];
-
-  const others = sessions.filter((s) => !s.current).length;
-  const signOutOthers = button('Sign out everywhere else', 'btn', async () => {
-    signOutOthers.disabled = true;
-    await api('POST', '/api/me/sessions/revoke-others');
-    route();
-  });
-  signOutOthers.disabled = others === 0;
-
-  container.replaceChildren(
-    pageHead('Profile'),
-    h('dl', { class: 'facts' },
-      h('dt', {}, 'User name'), h('dd', {}, me.username),
-      h('dt', {}, 'Role'), h('dd', {}, me.role, h('span', { class: 'sub' }, ' — ' + ROLE_HELP[me.role])),
-      h('dt', {}, 'Password'), h('dd', {}, button('Change password…', 'btn btn-small', changePasswordDialog)),
-      h('dt', {}, 'Two-factor authentication'), h('dd', {},
-        me.totp_enabled ? 'Enabled (TOTP)' : 'Not set up',
-        me.totp_enabled ? button('Reset authenticator…', 'btn btn-small', resetMyTOTPDialog) : null)),
-    sectionHead('Sessions', 'Where you are logged in. A session ends after seven days.', signOutOthers),
-    r.ok
-      ? h('table', {},
-        h('thead', {}, h('tr', {}, th('Signed in'), th('Last used'), th('From'), th('Browser'))),
-        h('tbody', {}, sessions.map((s) => h('tr', {},
-          h('td', { class: 'num' }, when(s.created_at), s.current ? h('span', { class: 'tag' }, 'this one') : null),
-          h('td', { class: 'num' }, when(s.last_used_at)),
-          h('td', {}, s.ip),
-          h('td', { class: 'wrap sub', title: s.user_agent }, s.user_agent.slice(0, 60))))))
-      : notice(r.data.error));
-}
-
-function changePasswordDialog() {
-  const current = input({ type: 'password', autocomplete: 'current-password', required: '' });
-  const next = input({ type: 'password', autocomplete: 'new-password', required: '' });
-  const again = input({ type: 'password', autocomplete: 'new-password', required: '' });
-  openDialog({
-    title: 'Change your password',
-    submitLabel: 'Change password',
-    body: [
-      field('Current password', current),
-      field('New password', next, 'At least 10 characters. Your other sessions are signed out.'),
-      field('New password again', again),
-    ],
-    onSubmit: async () => {
-      if (next.value !== again.value) return 'The two new passwords are not the same.';
-      const message = await submitting('POST', '/api/me/password', { current: current.value, new: next.value });
-      if (!message) route();
-      return message;
-    },
-  });
-}
-
-function resetMyTOTPDialog() {
-  const password = input({ type: 'password', autocomplete: 'current-password', required: '' });
-  const code = codeInput();
-  openDialog({
-    title: 'Reset your authenticator',
-    submitLabel: 'Reset authenticator',
-    danger: true,
-    body: [
-      h('p', {}, 'This signs you out everywhere and clears your current authenticator key. You will set up a new authenticator on your next login.'),
-      field('Current password', password),
-      field('Current one-time code', code, 'Enter the 6-digit code from your current authenticator app.'),
-    ],
-    onSubmit: async () => {
-      const message = await submitting('POST', '/api/me/totp/reset', { password: password.value, code: code.value });
-      if (!message) showLogin('Your authenticator was reset. Log in to set up a new one.');
-      return message;
-    },
-  });
-}
-
 // ------------------------------------------------------------------- shell
 
 const pages = [
   { id: 'apps', title: 'Apps', icon: ICON_APPS, render: appsPage },
   { id: 'security', title: 'Security', icon: ICON_SECURITY, render: securityPage },
+  { id: 'compliance', title: 'Compliance', icon: ICON_COMPLIANCE, render: compliancePage },
   { id: 'secrets', title: 'Secrets', icon: ICON_SECRETS, render: secretsPage, adminOnly: true },
   { id: 'history', title: 'History', icon: ICON_HISTORY, render: historyPage },
   { id: 'users', title: 'Users', icon: ICON_USERS, render: usersPage, adminOnly: true },
   { id: 'settings', title: 'Settings', icon: ICON_SETTINGS, render: settingsPage, adminOnly: true },
-  { id: 'profile', title: 'Profile', icon: ICON_PROFILE, render: profilePage },
+  { id: 'profile', title: 'Profile', icon: ICON_PROFILE, render: profilePage, inMenu: true }, // reached from the user menu, not the nav
 ];
 
 function visiblePages() {
@@ -1525,6 +1915,8 @@ async function route() {
   closeMenu();
   refreshTicket++;
   const { page, arg } = currentPage();
+  // Every navigation passes here; an app's own page uses the title of Apps.
+  document.title = page.title + ' · factory-node';
   nav.querySelectorAll('a').forEach((a) => a.classList.toggle('active', a.dataset.page === page.id));
   const ticket = ++drawing;
   const container = h('div');
@@ -1536,19 +1928,24 @@ async function route() {
   }
 }
 
+// The nav is drawn again when the addresses of the other dashboards change.
+// Those links have no data-page, so route() never marks them active.
+function renderNav() {
+  nav.replaceChildren(
+    ...visiblePages().filter((p) => !p.inMenu).map((p) =>
+      h('a', { href: '#/' + p.id, 'data-page': p.id }, icon(p.icon), p.title)),
+    ...otherDashboardLinks());
+  // Redrawing the links drops the active mark, so it is put back here, for
+  // every caller (the Settings form redraws the nav after saving).
+  const { page } = currentPage();
+  nav.querySelectorAll('a').forEach((a) => a.classList.toggle('active', a.dataset.page === page.id));
+}
+
 function showApp() {
   document.body.classList.remove('logged-out');
-  nav.replaceChildren(...visiblePages().map((p) =>
-    h('a', { href: '#/' + p.id, 'data-page': p.id }, icon(p.icon), p.title)));
-
-  const signOut = button('Sign out', 'btn btn-small', async () => {
-    await api('POST', '/api/logout');
-    showLogin();
-  });
-  document.getElementById('sidebar-foot').replaceChildren(
-    h('div', { class: 'me-line' }, me.username),
-    h('div', { class: 'sub' }, me.role),
-    h('div', { class: 'me-out' }, signOut));
+  renderNav();
+  document.getElementById('sidebar-foot').replaceChildren(userBlock());
+  renderServerLine();
   route();
 }
 

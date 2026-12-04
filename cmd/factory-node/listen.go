@@ -1,4 +1,4 @@
-// Copied from infra-node cmd/infra-manager/listen.go on 2026-12-03, trimmed for factory-node.
+// From otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync.
 
 package main
 
@@ -16,7 +16,7 @@ import (
 func checkListen(addr string) (loopback bool, err error) {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
-		return false, fmt.Errorf("-listen %q must look like 127.0.0.1:8100", addr)
+		return false, fmt.Errorf("-listen %q must be an address on this machine and a port, like 127.0.0.1:8080", addr)
 	}
 	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
 		return false, fmt.Errorf("-listen %q: the port must be a number from 1 to 65535", addr)

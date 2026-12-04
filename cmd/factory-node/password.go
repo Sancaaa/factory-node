@@ -1,4 +1,4 @@
-// Copied from infra-node cmd/infra-manager/password.go on 2026-12-03, trimmed for factory-node.
+// From otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync.
 
 package main
 
@@ -22,7 +22,7 @@ var stdin = bufio.NewReader(os.Stdin)
 //
 // Hiding the typing uses only the standard library (hideInput in the
 // password_*.go files) instead of golang.org/x/term: that would be a third
-// dependency, and this is the one place that needs it (OD-28 allows two).
+// dependency, and this is the one place that needs it (OD-08, OD-28).
 func readPassword(prompt string) (password string, interactive bool, err error) {
 	fmt.Fprint(os.Stderr, prompt)
 

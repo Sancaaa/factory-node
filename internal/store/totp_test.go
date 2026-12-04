@@ -1,4 +1,4 @@
-// Copied from infra-node internal/store/totp_test.go on 2026-12-03, trimmed for factory-node.
+// From otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync.
 
 package store
 
@@ -111,7 +111,7 @@ func TestGenerateTOTPSecretAndURI(t *testing.T) {
 	}
 
 	uri := TOTPURI(TOTPIssuer, "ada", s1)
-	want := "otpauth://totp/factory-node:ada?secret=" + s1 + "&issuer=factory-node"
+	want := "otpauth://totp/" + TOTPIssuer + ":ada?secret=" + s1 + "&issuer=" + TOTPIssuer
 	if uri != want {
 		t.Errorf("TOTPURI = %q, want %q", uri, want)
 	}

@@ -26,6 +26,11 @@ on:
           - staging
           - production
         required: true
+      # Checked against the same pattern as release.yml, in the first step below.
+      version:
+        description: Version to deploy, such as v1.0.4
+        type: string
+        required: true
       # Added by factory-node on every press. Optional, so the workflow can still
       # be started by hand from the GitHub page, leaving it empty.
       request_id:
@@ -34,9 +39,11 @@ on:
         required: false
         default: ""
 
-# The title of the run. It carries the request_id, which is how factory-node
-# finds the run it started (display_title in GitHub's API).
-run-name: Deploy ${{ inputs.environment }} ${{ inputs.request_id }}
+# The title of the run (display_title in GitHub's API). It carries the request_id,
+# which is how factory-node finds the run it started, and the environment and
+# version, which is how it knows where each version runs. Keep this exact format:
+# see "Deploy runs: run-name:" below.
+run-name: deploy ${{ inputs.environment }} ${{ inputs.version }} ${{ inputs.request_id }}
 
 # One deploy at a time per environment. cancel-in-progress: false lets a running
 # deploy finish; a newer one waits for it (GitHub keeps only one waiting).
@@ -51,8 +58,19 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      # Through the environment, as in release.yml: a script that holds
+      # ${{ inputs.version }} directly would run whatever a hand-typed input contains.
+      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Refuse a version that is not a version
+        run: |
+          if ! printf '%s' "$VERSION" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$VERSION' is not a version such as v1.0.4"
+            exit 1
+          fi
 
       - uses: docker/setup-buildx-action@v3
 
@@ -74,7 +92,7 @@ jobs:
             type=sha,format=long
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ github.ref_name }}-${{ github.sha }}
+            org.opencontainers.image.version=${{ inputs.version }}
 
       - uses: docker/build-push-action@v6
         with:
@@ -85,16 +103,40 @@ jobs:
 
       # Placeholder: replace it with your real deploy (ssh to the machine and pull
       # the image, call the machine's agent, a Compose or Kubernetes apply...).
+      # Inputs reach the script through env:, never as ${{ }} inside run:, so a
+      # value cannot become part of the command (OD-29's rule for every workflow).
       - name: Deploy
-        run: echo "Deploying ghcr.io/${{ github.repository }}:${{ inputs.environment }} to ${{ inputs.environment }}"
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: echo "Deploying $IMAGE:$ENVIRONMENT ($VERSION) to $ENVIRONMENT"
 ```
 
 Things to know about this file:
 
 - A workflow can be started by dispatch only if the file exists on the repository's **default branch** (GitHub lists it there), even when the button's ref is another branch. A new workflow file is not dispatchable until it is merged.
 - The `environment` input is a `choice`: the button's fixed value must be one of its options, or GitHub answers `422` and the press ends as *failed* with that sentence in History.
-- The `run-name:` may say more than the id (here the environment), but it must contain `${{ inputs.request_id }}`.
+- The `run-name:` must contain `${{ inputs.request_id }}`. A deploy's also says the environment and the version, in the exact format of the next section.
 - A workflow with a different shape (a test workflow with no `environment`) follows the same three points: `workflow_dispatch`, a `request_id` input, `run-name:` with it.
+
+## Deploy runs: `run-name:`
+
+factory-node shows where each version runs (the "Where it runs" section of the App page, and one line on the card). It has no other source for that than the title of the deploy runs, so the deploy workflow sets it in exactly this format:
+
+```yaml
+run-name: deploy ${{ inputs.environment }} ${{ inputs.version }} ${{ inputs.request_id }}
+```
+
+What the tool reads from the title, word by word:
+
+1. The first word is `deploy` (in any case): the run is a deploy run.
+2. The second word is the environment, such as `staging` or `production`: lower-case letters, digits and dashes, starting with a letter or a digit, up to 32 characters.
+3. The third word is the version, such as `v1.0.4` or `1.0.4`: three numbers with dots, and an optional `v`.
+4. Whatever follows (the `request_id`) is not read, so a deploy that was not started by a button still counts when its title has the first three words.
+
+For each environment, the tool takes the newest run that **succeeded**. A failed or running deploy does not replace it. Only the last 100 runs of the repository are looked at, so an environment whose last successful deploy is older than that does not show.
+
+Anything else that starts with `deploy` shows as **unknown environment**: the tool never guesses. This includes the old format `Deploy staging <request_id>` (its third word is not a version), an environment written with capitals, and a title with no version. The App page says how many such runs there are, and the commit trail names the step "deploy (unknown environment)".
 
 ## The buttons to make in factory-node
 
@@ -108,6 +150,7 @@ On the app's page (**Apps** → the app), as an admin, **Add button**:
 | Who may press it | operators and admins | admins only |
 | Strong confirm | off | **on**: the app's name must be typed |
 | Input | `environment`, fixed value `staging` | `environment`, fixed value `production` |
+| Input | `version`, asked when pressed, pattern `v?[0-9]+\.[0-9]+\.[0-9]+` | the same |
 
 A button may also ask for a value when it is pressed (a release version, say): make the input *asked when pressed* and give it a pattern such as `v?[0-9]+\.[0-9]+\.[0-9]+`. The whole value must match it, and the server checks that again; an operator never types a ref or an input the admin did not allow.
 
@@ -557,6 +600,34 @@ Things to know about these files:
 - Each artifact is **one file**, `summary.json`, at the top of the zip. The upload step's `path:` is the file itself, so that is how it comes out.
 - `jq` is on GitHub's Ubuntu runners. If a scanner's report changes shape, the `jq` line that turns it into `findings.json` is the only thing to change.
 
+## Calling `pipelines` (FN9)
+
+An app calls the shared workflows of the public `Sancaaa/pipelines` repository (OD-29) from its own workflow files. The **Compliance** page finds those calls with a plain text match on each workflow file of the app (the files on its default branch, read with *Contents: Read*), with no YAML parser. The line it looks for is exactly this:
+
+```yaml
+    uses: Sancaaa/pipelines/.github/workflows/security.yml@3f9c2ab0123456789abcdef0123456789abcdef0 # v1.2.0
+```
+
+- **The pin is the 40-character commit sha**, in lower case. A tag or a branch (`@v1.2.0`, `@main`) is shown as *not pinned*, because a tag can be moved to another commit after you reviewed it, and a sha cannot. This is the rule `pipelines` follows for the actions it uses (OD-29).
+- **The comment is only for people.** The page shows it, in brackets, next to the sha, but never believes it: whether a call is *current* or *behind* is decided by comparing the sha with the commit of the newest `pipelines` release (`GET /repos/Sancaaa/pipelines/releases/latest`, then the commit of that tag). A comment that says `# v1.2.0` over an older sha is shown as *behind*.
+- The line may start with `- ` (`- uses: …`) and the value may be in single or double quotes. The owner and repository are compared without regard to case; the file must be a plain name ending in `.yml` or `.yaml`. A line that is a comment (`# uses: …`) is never read.
+- An app that has no call to `security.yml` is **flagged**: "does not call the standard security.yml".
+- Dependabot (`package-ecosystem: github-actions`) opens the pull request that bumps the sha, and rewrites the comment with it.
+
+### The security gate
+
+An admin can mark a button *gated* (in the button's editor). A press of a gated button is refused when the app's security summaries (the **Security** page, FN5) are not safe to ship on. The server reads the summary of each of the four tools when the button is pressed, and refuses (409, with the reasons listed in the confirm dialog) when:
+
+- **no tool has a summary** at all ("no security summary"). A tool without one is no problem by itself: an app that is not an Android app has no `android-lint`;
+- a summary was **refused** (it does not follow the format);
+- a summary is **stale**, older than 8 days, the same limit as the Security page;
+- a summary has **critical findings** (`counts.critical` above 0);
+- **GitHub cannot be asked**. The gate fails closed: not being able to check is never read as "all clear".
+
+CI already fails a job on critical findings (`pipelines`' `security.yml`), so the gate's real job is the missing or stale summary: a nightly scan that stopped running.
+
+An **admin** may override by typing a reason (10 to 500 characters, on one line) in the confirm dialog. An operator cannot: the dialog says "An admin can override with a reason." Every refusal is in History (`button.gate.refused`, with the reasons), and so is every override (`button.gate.override`, with who, the reason, and each tool's state, critical count, scan time and artifact id at that moment). A button that is not gated never reads the summaries.
+
 ## If something does not work
 
 | Seen | Likely cause |
@@ -571,7 +642,12 @@ Things to know about these files:
 | *GitHub refused to start the workflow* (422) | an input the workflow does not declare (`request_id` too), a value that is not one of a `choice`'s options, a ref that does not exist, or no `workflow_dispatch` |
 | *GitHub did not find the workflow* (404) | the file name is wrong, the file is not on the ref, or the repository is not selected in the token |
 | *the token needs the permission Actions: Read and write* (403) | the fine-grained token was made with Actions read-only |
+| "N deploy runs with an unknown environment" on the App page | the deploy's `run-name:` is not `deploy <environment> <version> <request_id>`: an old title such as `Deploy staging <request_id>`, a capital in the environment, or no version |
+| an environment is missing from "Where it runs" | it has no successful deploy among the last 100 runs of the repository, or its deploys show as unknown environment |
 | *run not found* | the `run-name:` does not use `inputs.request_id`, GitHub took more than 2 minutes to create the run, or the tool was restarted while it was looking |
 | *That file is not a release file of this app* (404) on a download | the file number is not one of this repository's release files |
 | *GitHub sent the file itself* or *redirected to an address this tool does not accept* on a download | GitHub answered in a way this tool refuses to pass on (it never streams files); nothing was downloaded |
 | *The token cannot reach …* on the Releases section | the token lacks *Contents: Read* on that repository |
+| a call shows *not pinned* on the Compliance page | the ref after `@` is a tag or a branch: replace it with the 40-character commit sha of the release, and keep the tag in the comment |
+| *behind* on the Compliance page, though the comment names the latest tag | the sha is not the commit of that tag; the page trusts the sha, never the comment |
+| a gated button answers *The security gate refused this press* | read the reasons in the dialog: run the scans again (a stale or missing summary), fix the critical findings, or let an admin override with a reason |

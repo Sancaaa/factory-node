@@ -81,6 +81,9 @@ type Client struct {
 	// summaries holds the security summary read for each repository and tool
 	// (summary.go). One entry each, replaced when a newer artifact arrives.
 	summaries map[string]*summaryEntry
+	// failures holds the jobs and first error of finished, failed runs
+	// (failures.go), by repository, run and attempt.
+	failures map[string]Failure
 }
 
 func NewClient(secretsDir string) *Client {
@@ -94,6 +97,7 @@ func NewClient(secretsDir string) *Client {
 		stats:      map[string]*Stats{},
 		expiry:     map[string]string{},
 		summaries:  map[string]*summaryEntry{},
+		failures:   map[string]Failure{},
 	}
 }
 
@@ -269,11 +273,14 @@ func (c *Client) Post(account, path string, payload any, want int) error {
 }
 
 // cleanDetail keeps the printable start of a text from GitHub.
-func cleanDetail(text string) string {
+func cleanDetail(text string) string { return cleanText(text, 200) }
+
+// cleanText is cleanDetail with its own limit (an error line of a job keeps 300).
+func cleanText(text string, limit int) string {
 	var b strings.Builder
 	n := 0
 	for _, r := range text {
-		if n == 200 {
+		if n == limit {
 			b.WriteString("…")
 			break
 		}

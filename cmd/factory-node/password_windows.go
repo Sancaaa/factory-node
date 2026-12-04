@@ -1,4 +1,4 @@
-// Copied from infra-node cmd/infra-manager/password_windows.go on 2026-12-03, trimmed for factory-node.
+// From otherDashboard/kit (OD-36): edit it there, then run kitcheck -sync.
 
 //go:build windows
 

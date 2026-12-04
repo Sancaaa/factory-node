@@ -33,8 +33,8 @@ const (
 // the run is found.
 type dispatchView struct {
 	store.Dispatch
-	Run      *github.Run `json:"run"`       // nil until found, and when GitHub could not be read
-	RunError string      `json:"run_error"` // why Run is nil, when it was tried
+	Run      *runView `json:"run"`       // nil until found, and when GitHub could not be read
+	RunError string   `json:"run_error"` // why Run is nil, when it was tried
 }
 
 // buttonView is a button as the cards and the App page show it. CanPress only
@@ -68,7 +68,8 @@ func (s *Server) buttonViews(me store.User, app store.App) []buttonView {
 				run, err := s.gh.GetRun(app.Owner, app.Owner, app.Repo, d.RunID, shortFresh)
 				switch {
 				case err == nil:
-					dv.Run = &run
+					rv := s.runViewOf(app, run)
+					dv.Run = &rv
 				case isGitHubError(err):
 					dv.RunError = err.Error()
 				default:
